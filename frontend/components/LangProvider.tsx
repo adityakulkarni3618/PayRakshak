@@ -6,7 +6,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 // Only covers user-facing static labels (not API data).
 // ──────────────────────────────────────────────────────────────
 
-export type Lang = "en" | "hi";
+export type Lang = "en" | "hi" | "mr" | "bn";
 
 export const STRINGS: Record<Lang, Record<string, string>> = {
   en: {
@@ -115,6 +115,34 @@ export const STRINGS: Record<Lang, Record<string, string>> = {
     "status.AWAITING_INFORMATION":  "आपकी जानकारी चाहिए",
     "status.ESCALATED":             "आगे भेजा",
   },
+  mr: {
+    // Marathi strings (partial)
+    "nav.home": "मुखपृष्ठ",
+    "nav.dashboard": "डॅशबोर्ड",
+    "nav.transactions": "व्यवहार",
+    "nav.disputes": "माझे केस",
+    "nav.track": "केस ट्रॅक करा",
+    "nav.signIn": "साइन इन",
+    "nav.signOut": "साइन आउट",
+    "common.loading": "लोड होत आहे...",
+    "common.error": "काही चूक झाली",
+    "status.SUCCESS": "यशस्वी",
+    "status.FAILED": "अयशस्वी"
+  },
+  bn: {
+    // Bengali strings (partial)
+    "nav.home": "হোম",
+    "nav.dashboard": "ড্যাশবোর্ড",
+    "nav.transactions": "লেনদেন",
+    "nav.disputes": "আমার মামলা",
+    "nav.track": "কেস ট্র্যাক করুন",
+    "nav.signIn": "সাইন ইন",
+    "nav.signOut": "সাইন আউট",
+    "common.loading": "লোড হচ্ছে...",
+    "common.error": "কিছু ভুল হয়েছে",
+    "status.SUCCESS": "সফল",
+    "status.FAILED": "ব্যর্থ"
+  },
 };
 
 // ──────────────────────────────────────────────────────────────
@@ -135,7 +163,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const stored = localStorage.getItem("pr-lang") as Lang | null;
-    if (stored === "en" || stored === "hi") setLangState(stored);
+    if (stored && stored in STRINGS) setLangState(stored);
   }, []);
 
   function setLang(l: Lang) {
@@ -159,18 +187,24 @@ export function useLang() {
 // ──────────────────────────────────────────────────────────────
 export function LangToggle() {
   const { lang, setLang } = useLang();
+  const order: Lang[] = ["en", "hi", "mr", "bn"];
+  const labels: Record<Lang, string> = {
+    en: "EN · English",
+    hi: "HI · हिन्दी",
+    mr: "MR · मराठी",
+    bn: "BN · বাংলা",
+  };
+  const next = order[(order.indexOf(lang) + 1) % order.length];
   return (
     <button
-      onClick={() => setLang(lang === "en" ? "hi" : "en")}
+      id="lang-toggle"
+      onClick={() => setLang(next)}
       className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-      aria-label="Toggle language between English and Hindi"
-      title={lang === "en" ? "Switch to Hindi" : "Switch to English"}
+      aria-label={`Switch language (current: ${labels[lang]})`}
+      title={`Switch to ${labels[next]}`}
     >
-      {lang === "en" ? (
-        <>🇮🇳 <span>हिन्दी</span></>
-      ) : (
-        <>🇺🇸 <span>English</span></>
-      )}
+      <span>🌐</span>
+      <span>{labels[lang]}</span>
     </button>
   );
 }

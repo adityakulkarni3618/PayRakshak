@@ -53,7 +53,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Session = Dep
     u.failed_logins, u.locked_until = 0, None
     log_event(db, u, "LOGIN", "user", u.id)
     db.commit()
-    response.set_cookie(COOKIE, create_token(u.id), httponly=True, samesite="lax", secure=settings.cookie_secure,
+    response.set_cookie(COOKIE, create_token(u.id), httponly=True, samesite=settings.cookie_samesite, secure=settings.cookie_secure,
                         max_age=settings.token_minutes * 60, path="/")
     return user_out(u)
 

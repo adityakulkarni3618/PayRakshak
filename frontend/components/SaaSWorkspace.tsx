@@ -1,0 +1,327 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { ThemeToggle } from "@/components/ThemeProvider";
+import { LangToggle } from "@/components/LangProvider";
+import CopilotView from "@/components/CopilotView";
+import TransactionIntelView from "@/components/TransactionIntelView";
+import ComplaintGeneratorView from "@/components/ComplaintGeneratorView";
+import ResolutionAssistantView from "@/components/ResolutionAssistantView";
+import RiskDashboardPreview from "@/components/RiskDashboardPreview";
+import type { DisputeAnalysisResult, StructuredComplaintDraft } from "@/lib/disputeAnalyzer";
+
+type SectionId =
+  | "copilot"
+  | "overview"
+  | "analyzer"
+  | "generator"
+  | "assistant"
+  | "risk";
+
+const NAV_ITEMS: { id: SectionId; label: string; badge?: string; icon: string }[] = [
+  { id: "copilot", label: "AI Copilot", badge: "Main", icon: "✨" },
+  { id: "overview", label: "Overview", icon: "📊" },
+  { id: "analyzer", label: "Transaction Analyzer", icon: "🔍" },
+  { id: "generator", label: "Complaint Generator", icon: "📝" },
+  { id: "assistant", label: "Resolution Assistant", icon: "💬" },
+  { id: "risk", label: "Risk Insights", icon: "🛡️" },
+];
+
+export default function SaaSWorkspace() {
+  const [section, setSection] = useState<SectionId>("copilot");
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [copilotPrompt, setCopilotPrompt] = useState<{ text: string; key: number } | null>(null);
+  const [seededDraft, setSeededDraft] = useState<{
+    draft: StructuredComplaintDraft;
+    rawInput: string;
+  } | null>(null);
+  const [lastAnalysis, setLastAnalysis] = useState<DisputeAnalysisResult | null>(null);
+
+  function openInCopilot(promptText: string) {
+    setCopilotPrompt({ text: promptText, key: Date.now() });
+    setSection("copilot");
+    setMobileMenu(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openInGenerator(analysis: DisputeAnalysisResult, rawInput: string) {
+    setSeededDraft({ draft: analysis.complaintDraft, rawInput });
+    setSection("generator");
+    setMobileMenu(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 md:flex transition-colors duration-200">
+      {/* Left SaaS Sidebar */}
+      <aside className="border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0F172A]/95 md:w-64 md:shrink-0 flex flex-col justify-between">
+        <div>
+          {/* Brand */}
+          <div className="px-5 py-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
+            <Link href="/" className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-600 text-white font-bold shadow-sm">
+                <svg width={18} height={18} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                </svg>
+              </div>
+              <div>
+                <div className="font-bold text-sm text-slate-900 dark:text-white leading-tight">
+                  PayRakshak
+                </div>
+                <div className="text-[11px] font-mono text-sky-600 dark:text-sky-400">
+                  UPIResolve AI 2.0
+                </div>
+              </div>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenu(!mobileMenu)}
+              className="md:hidden px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+            >
+              {mobileMenu ? "Close" : "Menu"}
+            </button>
+          </div>
+
+          {/* Navigation */}
+          <nav
+            aria-label="Workspace navigation"
+            className={`${mobileMenu ? "block" : "hidden"} md:block px-3 py-4 space-y-1`}
+          >
+            <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              AI Dispute Workspace
+            </div>
+            {NAV_ITEMS.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setSection(item.id);
+                    setMobileMenu(false);
+                  }}
+                  className={`w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-all text-left ${
+                    active
+                      ? "bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-500/30 font-semibold"
+                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span>{item.icon}</span>
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-600 text-white font-semibold">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              My Disputes &amp; Portal
+            </div>
+            <Link
+              href="/track"
+              className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
+            >
+              <span>🔎</span>
+              <span>Track Case Status</span>
+            </Link>
+            <Link
+              href="/login"
+              className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
+            >
+              <span>🔐</span>
+              <span>Portal Sign In</span>
+            </Link>
+            <Link
+              href="/privacy"
+              className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
+            >
+              <span>⚖️</span>
+              <span>Governance &amp; Privacy</span>
+            </Link>
+          </nav>
+        </div>
+
+        {/* Bottom Advisory Card */}
+        <div className="hidden md:block p-4 border-t border-slate-200 dark:border-slate-800">
+          <div className="rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 p-3 text-xs space-y-1.5">
+            <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              ADVISORY_ONLY Protocol
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              AI recommends and explains; humans review and decide. Never executes refunds automatically.
+            </p>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Shell */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Utility Header */}
+        <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#0B0F17]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate">
+              UPIResolve AI 2.0 — <span className="text-sky-600 dark:text-sky-400">Your AI-powered financial dispute companion</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <LangToggle />
+            <ThemeToggle />
+            <Link
+              href="/register"
+              className="hidden sm:inline-flex px-3.5 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg transition-colors shadow-sm"
+            >
+              Open Full Portal
+            </Link>
+          </div>
+        </header>
+
+        {/* Active Workspace Section */}
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-8">
+          {section === "overview" && (
+            <div className="space-y-6">
+              {/* Hero / Executive Summary */}
+              <div className="card-3d p-6 bg-gradient-to-br from-white to-sky-50/70 dark:from-slate-900 dark:to-sky-950/20 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div className="space-y-2 max-w-2xl">
+                    <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
+                      HYBRID INTELLIGENCE ARCHITECTURE
+                    </span>
+                    <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
+                      Intelligent Financial Dispute Resolution
+                    </h1>
+                    <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                      Combines an ML dispute classifier, deterministic ledger consistency checks, generative AI explanation, and NPCI advisory rules — keeping humans in control of every financial decision.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSection("copilot")}
+                    className="btn-3d-primary text-xs"
+                  >
+                    ⚡ Launch AI Copilot
+                  </button>
+                </div>
+
+                {/* Hybrid Pipeline Visual */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 text-xs">
+                  {[
+                    ["1. Traditional ML", "7-Class TF-IDF Classifier"],
+                    ["2. Consistency Engine", "Rules R001–R015"],
+                    ["3. Gemini / Groq API", "Plain-English Reasoning"],
+                    ["4. Resolution Engine", "NPCI Advisory Matrix"],
+                    ["5. Human Decision", "ADVISORY_ONLY Control"],
+                  ].map(([title, sub]) => (
+                    <div key={title} className="p-2.5 rounded-lg bg-white/90 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800">
+                      <div className="font-bold text-slate-900 dark:text-white">{title}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{sub}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Quick Feature Launcher Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                {[
+                  {
+                    id: "copilot" as SectionId,
+                    title: "1. AI Financial Dispute Copilot",
+                    desc: "Describe a payment issue in plain language and get structured categorization, priority, and reasoning.",
+                  },
+                  {
+                    id: "analyzer" as SectionId,
+                    title: "2. AI Transaction Intelligence",
+                    desc: "Upload a CSV statement or inspect entries with deterministic rules + AI plain-English explanations.",
+                  },
+                  {
+                    id: "generator" as SectionId,
+                    title: "3. AI Complaint Generator",
+                    desc: "Auto-draft editable banking complaints with subject, resolution goal, and evidence checklist.",
+                  },
+                  {
+                    id: "assistant" as SectionId,
+                    title: "4. AI Resolution Assistant",
+                    desc: "Conversational Q&A separating general NPCI/RBI guidelines from bank-specific policies.",
+                  },
+                  {
+                    id: "risk" as SectionId,
+                    title: "5. AI Financial Risk Insights",
+                    desc: "Synthetic anomaly dashboard with duplicate RRN warnings, category charts, and risk gauges.",
+                  },
+                ].map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => setSection(card.id)}
+                    className="card-3d p-5 text-left hover:border-sky-400 dark:hover:border-sky-600 transition-colors space-y-2"
+                  >
+                    <div className="font-bold text-sm text-slate-900 dark:text-white">{card.title}</div>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{card.desc}</p>
+                    <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 pt-1">
+                      Open Module ➔
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {lastAnalysis && (
+                <div className="card-3d p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <div>
+                    <span className="font-semibold text-slate-500">Latest Copilot Assessment: </span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {lastAnalysis.complaintCategory} ({lastAnalysis.transactionAmount})
+                    </span>
+                    <span className="text-slate-500"> · {lastAnalysis.transactionStatus}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSection("copilot")}
+                    className="text-sky-600 dark:text-sky-400 font-semibold hover:underline"
+                  >
+                    View Copilot Result ➔
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {section === "copilot" && (
+            <CopilotView
+              externalPrompt={copilotPrompt}
+              onSendToGenerator={openInGenerator}
+              onAnalysisComplete={setLastAnalysis}
+            />
+          )}
+
+          {section === "analyzer" && <TransactionIntelView />}
+
+          {section === "generator" && <ComplaintGeneratorView seededDraft={seededDraft} />}
+
+          {section === "assistant" && <ResolutionAssistantView />}
+
+          {section === "risk" && <RiskDashboardPreview onSendToAi={openInCopilot} />}
+        </main>
+
+        {/* Governance Footer */}
+        <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0B0F17] px-4 sm:px-6 lg:px-8 py-5 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-3">
+          <span>
+            🛡️ PayRakshak · UPIResolve AI 2.0 — Decision-support &amp; advisory recommendations only (`ADVISORY_ONLY`).
+          </span>
+          <div className="flex items-center gap-4">
+            <Link href="/track" className="hover:text-slate-800 dark:hover:text-slate-300">Track Case</Link>
+            <Link href="/privacy" className="hover:text-slate-800 dark:hover:text-slate-300">Privacy</Link>
+            <Link href="/login" className="hover:text-slate-800 dark:hover:text-slate-300">Sign In</Link>
+          </div>
+        </footer>
+      </div>
+    </div>
+  );
+}

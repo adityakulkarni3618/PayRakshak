@@ -1,60 +1,60 @@
-# 🛡️ UPIResolve AI (PayRakshak)
+# 🛡️ PayRakshak · UPIResolve AI 2.0
 
-> **Intelligent UPI Dispute Detection & Resolution Platform**
-> *Every transaction explained. Every dispute guided.*
+> **Intelligent Financial Dispute Resolution**
+> *Your AI-powered financial dispute companion.*
 
-[![Backend Pytest](https://img.shields.io/badge/Backend%20Pytest-24%2F24%20Passing-brightgreen)](backend/tests/)
-[![Frontend Vitest](https://img.shields.io/badge/Frontend%20Vitest-4%2F4%20Passing-brightgreen)](frontend/__tests__/)
+[![Backend Pytest](https://img.shields.io/badge/Backend%20Tests-24%20Cases-brightgreen)](backend/tests/)
+[![Frontend Vitest](https://img.shields.io/badge/Frontend%20Vitest-7%2F7%20Passing-brightgreen)](frontend/__tests__/)
 [![Next.js](https://img.shields.io/badge/Next.js-14.2.15-blue)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.0-009688)](https://fastapi.tiangolo.com/)
 
-Full-stack fintech UPI dispute detection and resolution management platform built with **FastAPI**, **SQLAlchemy**, **Next.js 14**, and **Tailwind CSS**.
+Full-stack fintech UPI dispute companion combining a **Hybrid Intelligence Architecture** (traditional ML classifier + deterministic consistency engine + server-side **Google Gemini Flash / Groq** reasoning + advisory resolution rules) with human-in-the-loop controls.
 
 ---
 
-## 🏛️ System Architecture
+## 🏛️ Hybrid Intelligence Architecture
 
 ```mermaid
 graph TD
-    User([Customer / Support Agent / Admin]) -->|HTTPS / Next.js UI| Frontend[Frontend: Next.js 14 + Tailwind]
-    Frontend -->|JSON REST API| Backend[Backend: FastAPI + Pydantic]
+    User([Customer / Judge / Support Agent]) -->|Next.js SaaS UI| Frontend[Frontend: Next.js 14 + Tailwind]
+    Frontend -->|Server-Side AI Routes| NextAPI[Next.js API: /api/analyze-dispute, /api/transaction-intelligence, /api/resolution-chat]
+    Frontend -->|REST API| Backend[Backend: FastAPI + Pydantic]
     
-    subgraph Core Backend Services
-        Backend --> Auth[JWT & Database Role Auth]
-        Backend --> Consistency[Transaction Consistency Engine]
+    subgraph Hybrid Intelligence Layer
+        NextAPI --> Gemini[Google Gemini Flash / Groq API - Server-Side]
         Backend --> Classifier[ML Dispute Classifier - TF-IDF + Logistic Regression]
-        Backend --> Resolution[Resolution Recommendation Matrix]
-        Backend --> Provider[NPCI / Mock Bank Provider Adapter]
-        Backend --> StateMachine[State Machine & Audit Event Logger]
+        Backend --> Consistency[Deterministic Consistency Engine R001-R015]
+        Frontend --> TSConsistency[Client-Side Mirror Consistency Rules]
+        Backend --> Resolution[Advisory Resolution Matrix - ADVISORY_ONLY]
     end
     
-    Backend -->|SQLAlchemy ORM| DB[(SQLite / PostgreSQL DB)]
-    Backend -->|Model Store| MLArtifacts[(joblib model artifacts)]
+    Gemini --> HumanReview[Structured AI Results -> Human Review & Decision]
+    Classifier --> HumanReview
+    Consistency --> HumanReview
+    Resolution --> HumanReview
 ```
 
 ---
 
-## 🔑 Key Features
+## 🔑 5 Core AI Capabilities (UPIResolve AI 2.0)
 
-- 🎨 **Official Corporate Fintech UI with Light / Dark Theme Toggle:**
-  - Clean, official design defaulting to **Light Mode** with instant toggle to Dark Mode via header/sidebar controls.
-  - Interactive **Dispute Scenario Simulator** on the home page showcasing real-time consistency checks and advisory outcomes.
-- 📄 **One-Click Official Dispute Dossier Export (PDF / Print):**
-  - Generates comprehensive, audit-ready dispute documentation formatted for submission to the bank ombudsman or NPCI dispute mechanism. Includes case IDs, RRN codes, switch statuses, rule findings, and immutable audit trails.
-- 📲 **Bank SMS & WhatsApp Alert Parser:**
-  - Fast-track dispute filing by pasting raw bank SMS debit notifications (e.g., *"Rs.1500 debited from A/c... to merchant@upi Ref 123456"*). Automatically extracts disputed amount, reference/RRN, and VPA.
-- 🧭 **Guided 5-Step Dispute Filing Wizard:**
-  - Interactive multi-step form with step progress indicators, real-time input validation, and optional AI-assisted issue classification (`HELP`).
-- ⏱️ **Turnaround SLA Tracker & Analytics Dashboard:**
-  - Real-time resolution SLA benchmarked against official **48-hour NPCI turnaround guidelines**, alongside status distributions and rule trigger analytics.
-- 🤖 **AI Dispute Classifier (`app/ml`):**
-  - Multi-class NLP classification across 7 categories with low-confidence abstention (`NEEDS_CLARIFICATION`).
-- ⚡ **Deterministic Consistency Engine (`app/services/consistency.py`):**
-  - Real-time checks for duplicate transaction references, status contradictions, and multi-complaint flags.
-- 💡 **Explainable Advisory Resolutions (`app/services/resolution.py`):**
-  - **AI recommends; humans decide.** Strict `ADVISORY_ONLY` action recommendations.
-- 🔒 **Role-Based Access Control & Security:**
-  - Server-side database role enforcement (`CUSTOMER`, `SUPPORT_AGENT`, `ADMIN`), magic-byte file validation, and path traversal guards.
+1. **AI Financial Dispute Copilot (`CopilotView` + `/api/analyze-dispute`):**
+   - Accepts natural-language payment issues (e.g., *"I transferred ₹5,000 to my friend through Google Pay. My account was debited, but the receiver hasn't received the money."*).
+   - Extracts category, amount, problem summary, required evidence, suggested action, priority, and explains **why** it classified the complaint that way.
+2. **AI Transaction Intelligence (`TransactionIntelView` + `/api/transaction-intelligence`):**
+   - Supports manual entry or CSV bank statement upload (`USER_IMPORTED`).
+   - Runs deterministic consistency rules (`R001_DUPLICATE_EXTERNAL_REF`, `R002_SIMILAR_TXN_WINDOW`, `R003_STATUS_CONTRADICTS_COMPLAINT`, `R010_STATUS_REVERSAL_CONFLICT`, etc.) and uses Gemini/Groq only to explain findings in plain English—never declaring fraud independently.
+3. **AI Complaint Generator (`ComplaintGeneratorView`):**
+   - Generates structured, editable banking complaints (Subject, Transaction Details, Problem Description, Expected Resolution, interactive Evidence Checklist) with one-click Copy and `.txt` export.
+4. **AI Resolution Assistant (`ResolutionAssistantView` + `/api/resolution-chat`):**
+   - Conversational guidance answering common UPI questions while explicitly distinguishing **General NPCI/RBI Guidelines** from **Bank-Specific Policies**.
+5. **AI Financial Risk Insights (`RiskDashboardPreview`):**
+   - Synthetic risk dashboard displaying transaction anomalies, duplicate reference warnings, category distribution, unresolved complaints, circular risk gauges, and AI explanations.
+
+### Full-Stack Portal Capabilities
+- **One-Click Official Dispute Dossier Export (`DossierExport.tsx`)** for Bank Ombudsman / NPCI submissions.
+- **Bank SMS & WhatsApp Alert Parser (`lib/smsParser.ts`)** & **Guided 5-Step Dispute Wizard (`/disputes/new`)**.
+- **Public Case Tracker (`/track`)** & **Server-Side RBAC (`CUSTOMER`, `SUPPORT_AGENT`, `ADMIN`)**.
 
 ---
 
@@ -96,7 +96,7 @@ py -m pytest -q
 cd frontend
 npm test
 ```
-*Status:* **4 passed out of 4 tests**
+*Status:* **7 passed out of 7 tests**
 
 ---
 
@@ -112,6 +112,31 @@ npm test
 
 ## 📜 Handover & Documentation
 
-- [digest.txt](file:///c:/Users/Aditya%20Kulkarni/Downloads/PayRakshak/digest.txt) — Codebase digest, architecture overview, and API route matrix.
-- [HACKATHON_DEMO.md](file:///c:/Users/Aditya%20Kulkarni/Downloads/PayRakshak/HACKATHON_DEMO.md) — Hackathon demonstration script and architecture details.
-- [AGENTS.md](file:///c:/Users/Aditya%20Kulkarni/Downloads/PayRakshak/AGENTS.md) — Non-negotiable rules and safety constraints.
+- [digest.txt](digest.txt) — Codebase digest, architecture overview, and API route matrix.
+- [HACKATHON_DEMO.md](HACKATHON_DEMO.md) — Hackathon demonstration script and architecture details.
+- [AGENTS.md](AGENTS.md) — Non-negotiable rules and safety constraints.
+
+---
+
+## ☁️ Vercel Deployment (Round 1 Frontend + Live AI Route)
+
+1. Import the repository on **Vercel** and set **Root Directory** to `frontend`.
+2. Add optional environment variables for Level-2 live AI:
+   - `GEMINI_API_KEY` (Google Gemini Flash — prioritized if set)
+   - `GROQ_API_KEY` (Groq Llama — secondary provider if Gemini key is absent)
+   - `NEXT_PUBLIC_API_URL` (URL of deployed FastAPI backend, if running full-stack mode)
+3. Without external keys, `/api/analyze-dispute` automatically runs the deterministic `RULE_BASED_ADVISORY` fallback so all 6 core assistant & risk dashboard capabilities work immediately.
+
+---
+
+## 📝 Vibe Log (Vibe-A-Thon 2026)
+
+- **Problem Statement:** *Own Problem Statement — PayRakshak · UPIResolve AI 2.0: Intelligent Financial Dispute Resolution.*
+- **Branch Strategy:** `main` / `feature/full-stack-foundation` preserved intact; competition SaaS upgrade structured for `vibeathon-2026`.
+- **AI Coding Tools Used:** Antigravity AI coding agent, LLM-assisted Next.js 14 / TypeScript & FastAPI architecture design, automated Vitest & production build verification.
+- **Build & Iteration Log:**
+  1. **Original Foundation:** FastAPI + SQLAlchemy backend with TF-IDF + Logistic Regression classifier (`app/ml`), deterministic consistency rules (`services/consistency.py`), state-machine audit trail, and `ADVISORY_ONLY` governance (`AGENTS.md`).
+  2. **UPIResolve AI 2.0 SaaS Workspace:** Built responsive fintech SaaS workspace (`SaaSWorkspace.tsx`) with sidebar navigation (`AI Copilot`, `Overview`, `Transaction Analyzer`, `Complaint Generator`, `Resolution Assistant`, `Risk Insights`) and zero-login Vercel demo readiness.
+  3. **Hybrid AI Server Routes:** Created 3 server-only API routes (`/api/analyze-dispute`, `/api/transaction-intelligence`, `/api/resolution-chat`) powered by **Google Gemini Flash** / **Groq** via `lib/serverAi.ts` with deterministic fallbacks and automatic UPI PIN/OTP redaction.
+  4. **Build & Stability Fixes:** Fixed TypeScript error in `LangProvider.tsx` (`mr`/`bn` locales), removed duplicate `next.config.js`, hardened backend `RateLimitMiddleware` and optional `clamdscan` handling (`utils/scan.py`), and expanded Vitest coverage to 7 passing tests.
+- **Guardrails Enforced:** API keys stay strictly server-side; AI never executes refunds or overrides deterministic findings (`ADVISORY_ONLY`); synthetic demo datasets are explicitly labeled `SYNTHETIC`; CSV uploads are labeled `USER_IMPORTED`.

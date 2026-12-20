@@ -25,6 +25,7 @@ class Settings:
         self.max_import_rows = int(os.getenv("MAX_IMPORT_ROWS", "1000"))
         self.auto_create_tables = os.getenv("AUTO_CREATE_TABLES", "true").lower() == "true"
         self.cookie_secure = self.env == "production"
+        self.cookie_samesite = os.getenv("COOKIE_SAMESITE", "none" if self.env == "production" else "lax").lower()
 
 
 settings = Settings()

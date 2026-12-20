@@ -75,19 +75,49 @@ function ProgressBar({ status }: { status: string }) {
   );
 }
 
+const DEMO_CASES: Record<string, CaseInfo> = {
+  "UPIR-DEMO-5000": {
+    case_id: "UPIR-DEMO-5000",
+    status: "UNDER_REVIEW",
+    category: "FAILED_TRANSACTION",
+    created_at: "2026-12-20T08:52:00Z",
+    last_updated: "2026-12-20T09:15:00Z",
+    amount: 5000,
+    currency: "INR",
+    summary: "SYNTHETIC DEMO CASE: Google Pay ₹5,000 debit without beneficiary credit — awaiting NPCI switch verification (ADVISORY_ONLY).",
+  },
+  "UPIR-DEMO-2000": {
+    case_id: "UPIR-DEMO-2000",
+    status: "ACTION_RECOMMENDED",
+    category: "DUPLICATE_PAYMENT",
+    created_at: "2026-12-19T11:05:00Z",
+    last_updated: "2026-12-20T07:30:00Z",
+    amount: 2000,
+    currency: "INR",
+    summary: "SYNTHETIC DEMO CASE: Duplicate RRN flagged (R001) — human reviewer advised settlement comparison before refund.",
+  },
+};
+
 export default function TrackCase() {
   const [ref, setRef] = useState("");
   const [result, setResult] = useState<CaseInfo | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function lookup(e: React.FormEvent) {
-    e.preventDefault();
-    const id = ref.trim();
+  async function runLookup(targetId: string) {
+    const id = targetId.trim();
     if (!id) return;
     setBusy(true);
     setError("");
     setResult(null);
+
+    const demoHit = DEMO_CASES[id.toUpperCase()];
+    if (demoHit) {
+      setResult(demoHit);
+      setBusy(false);
+      return;
+    }
+
     try {
       const res = await fetch(`${API}/api/v1/cases/track/${encodeURIComponent(id)}`, {
         credentials: "include",
@@ -96,10 +126,19 @@ export default function TrackCase() {
       if (!res.ok) throw new Error("Unable to look up this case right now. Please try again later.");
       setResult(await res.json());
     } catch (e: any) {
-      setError(e.message);
+      setError(
+        e?.message === "Failed to fetch"
+          ? "Live backend server is not connected. Try the synthetic demo IDs above (UPIR-DEMO-5000 or UPIR-DEMO-2000)."
+          : e.message
+      );
     } finally {
       setBusy(false);
     }
+  }
+
+  async function lookup(e: React.FormEvent) {
+    e.preventDefault();
+    await runLookup(ref);
   }
 
   return (
@@ -131,11 +170,12 @@ export default function TrackCase() {
             </p>
           </div>
 
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm space-y-3">
             <form onSubmit={lookup} className="flex gap-2">
               <input
+                id="track-case-input"
                 className="input flex-1"
-                placeholder="e.g. CASE-2024-00123"
+                placeholder="e.g. UPIR-DEMO-5000"
                 value={ref}
                 onChange={(e) => setRef(e.target.value)}
                 aria-label="Case reference ID"
@@ -150,6 +190,22 @@ export default function TrackCase() {
                 ) : "Track"}
               </button>
             </form>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span>Try demo case:</span>
+              {Object.keys(DEMO_CASES).map((demoId) => (
+                <button
+                  key={demoId}
+                  type="button"
+                  onClick={() => {
+                    setRef(demoId);
+                    runLookup(demoId);
+                  }}
+                  className="font-mono px-2 py-0.5 rounded bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 hover:bg-sky-500/20"
+                >
+                  {demoId}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Error */}

@@ -1,0 +1,313 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import type { DisputeAnalysisResult } from "@/lib/disputeAnalyzer";
+
+const COPILOT_PRESETS = [
+  {
+    id: "gpay_5000",
+    label: "GPay ₹5,000 Failed Transfer",
+    text: "I transferred ₹5,000 to my friend through Google Pay. My account was debited, but the receiver hasn't received the money.",
+  },
+  {
+    id: "dup_2000",
+    label: "₹2,000 Deducted Twice",
+    text: "₹2,000 deducted twice for one payment at Metro Mart UPI.",
+  },
+  {
+    id: "fraud_14500",
+    label: "Unauthorized ₹14,500 Debit",
+    text: "An unknown UPI transaction of ₹14,500 was debited to kyc.refund99@ybl at 2:18 AM. I did not authorize this.",
+  },
+  {
+    id: "sms_alert",
+    label: "Bank SMS Alert",
+    text: "Rs.2499.00 debited from A/c XX4821 on 20-Dec to quickshop@okaxis UPI Ref 635492018472. POS declined.",
+  },
+];
+
+const PIPELINE_STEPS = [
+  "Parsing complaint & redacting sensitive PIN/OTP tokens…",
+  "Running consistency heuristics & category classification…",
+  "Generating explanation, priority & advisory resolution path…",
+];
+
+function priorityBadge(p: string) {
+  if (p === "HIGH") return "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30";
+  if (p === "MEDIUM") return "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30";
+  return "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30";
+}
+
+export default function CopilotView({
+  externalPrompt,
+  onSendToGenerator,
+  onAnalysisComplete,
+}: {
+  externalPrompt?: { text: string; key: number } | null;
+  onSendToGenerator: (analysis: DisputeAnalysisResult, rawText: string) => void;
+  onAnalysisComplete?: (analysis: DisputeAnalysisResult) => void;
+}) {
+  const [text, setText] = useState(COPILOT_PRESETS[0].text);
+  const [loading, setLoading] = useState(false);
+  const [stepIdx, setStepIdx] = useState(0);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<DisputeAnalysisResult | null>(null);
+
+  async function analyze(promptText: string) {
+    const clean = promptText.trim();
+    if (clean.length < 10) {
+      setError("Please describe your payment issue in at least 10 characters.");
+      return;
+    }
+    setError("");
+    setLoading(true);
+    setStepIdx(0);
+    const t1 = setTimeout(() => setStepIdx(1), 350);
+    const t2 = setTimeout(() => setStepIdx(2), 700);
+
+    try {
+      const res = await fetch("/api/analyze-dispute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: clean }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Analysis failed.");
+      await new Promise((r) => setTimeout(r, 400));
+      setResult(data);
+      onAnalysisComplete?.(data);
+    } catch (e: any) {
+      setError(e?.message || "Unable to analyze complaint right now.");
+    } finally {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    analyze(COPILOT_PRESETS[0].text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (externalPrompt?.text) {
+      setText(externalPrompt.text);
+      analyze(externalPrompt.text);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalPrompt]);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 mb-2">
+            FEATURE 1 · AI FINANCIAL DISPUTE COPILOT
+          </div>
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+            Describe Your UPI Payment Problem in Plain English
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+            Hybrid intelligence extracts key facts, classifies the dispute, explains why, and recommends safe next steps.
+          </p>
+        </div>
+
+        {result && (
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+            {result.engineLabel}
+          </span>
+        )}
+      </div>
+
+      {/* Input Card */}
+      <div className="card-3d p-5 space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {COPILOT_PRESETS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                setText(p.text);
+                analyze(p.text);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
+                text === p.text
+                  ? "bg-sky-600 text-white border-sky-600 shadow-sm"
+                  : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-sky-400"
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+
+        <textarea
+          aria-label="Describe your UPI dispute"
+          rows={3}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder='e.g., "I transferred ₹5,000 to my friend through Google Pay. My account was debited, but the receiver hasn&#39;t received the money."'
+          className="input-3d text-sm leading-relaxed"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            🔒 Security: Never enter your UPI PIN, MPIN, or OTP. Accidental digits are auto-redacted.
+          </span>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => analyze(text)}
+            className="btn-3d-primary gap-2"
+          >
+            {loading ? (
+              <>
+                <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                Analyzing with AI Copilot…
+              </>
+            ) : (
+              <>⚡ Run AI Copilot Analysis</>
+            )}
+          </button>
+        </div>
+
+        {error && (
+          <div className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
+            {error}
+          </div>
+        )}
+      </div>
+
+      {/* Loading Indicator */}
+      {loading && (
+        <div className="card-3d p-5 border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/20 space-y-3">
+          <div className="flex items-center gap-3">
+            <div className="h-5 w-5 rounded-full border-2 border-sky-600/30 border-t-sky-600 animate-spin" />
+            <span className="text-sm font-semibold text-sky-900 dark:text-sky-200">
+              {PIPELINE_STEPS[stepIdx]}
+            </span>
+          </div>
+          <div className="h-1.5 w-full rounded-full bg-sky-200/70 dark:bg-slate-800 overflow-hidden">
+            <div
+              className="h-full bg-sky-600 transition-all duration-300 rounded-full"
+              style={{ width: `${((stepIdx + 1) / PIPELINE_STEPS.length) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Structured Copilot Output */}
+      {!loading && result && (
+        <div className="space-y-5">
+          {/* Structured Parameter Matrix */}
+          <div className="card-3d overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Structured AI Copilot Assessment
+              </h3>
+              <div className="flex items-center gap-2">
+                <span className={`px-2.5 py-0.5 rounded border text-[11px] font-bold ${priorityBadge(result.complaintPriority)}`}>
+                  Priority: {result.complaintPriority}
+                </span>
+                <span className="px-2.5 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[11px] font-mono font-semibold">
+                  {result.executionMode}
+                </span>
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
+              {[
+                ["Dispute Category", `${result.complaintCategory} (${result.categoryCode})`],
+                ["Transaction Amount", result.transactionAmount],
+                ["Problem Identified", result.problemSummary],
+                ["Transaction Status", result.transactionStatus],
+                ["Information Required", result.informationRequired.join(" · ")],
+                ["Suggested Action", result.suggestedAction],
+                ["Complaint Priority", `${result.complaintPriority} — ${result.priorityReason}`],
+              ].map(([param, val]) => (
+                <div key={param} className="grid grid-cols-1 sm:grid-cols-12 px-5 py-3 gap-1 sm:gap-4">
+                  <div className="sm:col-span-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    {param}
+                  </div>
+                  <div className="sm:col-span-8 font-medium text-slate-900 dark:text-slate-100">
+                    {val}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Reasoning + Resolution Guidance */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div className="card-3d p-5 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                Why AI Classified It This Way (Explainability)
+              </div>
+              <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+                {result.classificationReasoning}
+              </p>
+
+              <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Hybrid Intelligence Pipeline
+                </div>
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="p-2 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-500 block text-[10px]">ML Classifier</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">TF-IDF + LogReg</span>
+                  </div>
+                  <div className="p-2 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-500 block text-[10px]">Consistency</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">Rules R001–R015</span>
+                  </div>
+                  <div className="p-2 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-500 block text-[10px]">AI Reasoner</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">{result.engine}</span>
+                  </div>
+                  <div className="p-2 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                    <span className="text-slate-500 block text-[10px]">Final Control</span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">Human Review</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="card-3d p-5 flex flex-col justify-between space-y-4">
+              <div className="space-y-3">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+                  Recommended Next Steps (NPCI / RBI Advisory)
+                </div>
+                <ol className="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                  {result.nextSteps.map((s, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-sky-600 text-[11px] font-bold text-white">
+                        {idx + 1}
+                      </span>
+                      <span>{s}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {result.advisoryNotice}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onSendToGenerator(result, text)}
+                  className="btn-3d-primary text-xs w-full sm:w-auto"
+                >
+                  Open in Complaint Generator ➔
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
