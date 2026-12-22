@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { DisputeAnalysisResult } from "@/lib/disputeAnalyzer";
+import { MagneticButton, SkeletonHandoff } from "@/components/motion/MicroInteractions";
 
 const COPILOT_PRESETS = [
   {
@@ -157,7 +158,7 @@ export default function CopilotView({
           <span className="text-xs text-slate-500 dark:text-slate-400">
             🔒 Security: Never enter your UPI PIN, MPIN, or OTP. Accidental digits are auto-redacted.
           </span>
-          <button
+          <MagneticButton
             type="button"
             disabled={loading}
             onClick={() => analyze(text)}
@@ -171,7 +172,7 @@ export default function CopilotView({
             ) : (
               <>⚡ Run AI Copilot Analysis</>
             )}
-          </button>
+          </MagneticButton>
         </div>
 
         {error && (
@@ -181,27 +182,28 @@ export default function CopilotView({
         )}
       </div>
 
-      {/* Loading Indicator */}
-      {loading && (
-        <div className="card-3d p-5 border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/20 space-y-3">
-          <div className="flex items-center gap-3">
-            <div className="h-5 w-5 rounded-full border-2 border-sky-600/30 border-t-sky-600 animate-spin" />
-            <span className="text-sm font-semibold text-sky-900 dark:text-sky-200">
-              {PIPELINE_STEPS[stepIdx]}
-            </span>
+      {/* Loading Indicator + Skeleton Handoff */}
+      <SkeletonHandoff
+        loading={loading}
+        skeleton={
+          <div className="card-3d p-5 border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/20 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="h-5 w-5 rounded-full border-2 border-sky-600/30 border-t-sky-600 animate-spin" />
+              <span className="text-sm font-semibold text-sky-900 dark:text-sky-200">
+                {PIPELINE_STEPS[stepIdx]}
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-sky-200/70 dark:bg-slate-800 overflow-hidden">
+              <div
+                className="h-full bg-sky-600 transition-all duration-300 rounded-full"
+                style={{ width: `${((stepIdx + 1) / PIPELINE_STEPS.length) * 100}%` }}
+              />
+            </div>
           </div>
-          <div className="h-1.5 w-full rounded-full bg-sky-200/70 dark:bg-slate-800 overflow-hidden">
-            <div
-              className="h-full bg-sky-600 transition-all duration-300 rounded-full"
-              style={{ width: `${((stepIdx + 1) / PIPELINE_STEPS.length) * 100}%` }}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Structured Copilot Output */}
-      {!loading && result && (
-        <div className="space-y-5">
+        }
+      >
+        {result && (
+          <div className="space-y-5">
           {/* Structured Parameter Matrix */}
           <div className="card-3d overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
@@ -307,7 +309,8 @@ export default function CopilotView({
             </div>
           </div>
         </div>
-      )}
+        )}
+      </SkeletonHandoff>
     </div>
   );
 }

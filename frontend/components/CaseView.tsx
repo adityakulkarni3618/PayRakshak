@@ -3,6 +3,7 @@ import { useState } from "react";
 import { API, api, fmtDate, money, pretty } from "@/lib/api";
 import { Badge, Notice, Skeleton, useLoad } from "./ui";
 import { generatePrintDossier } from "./DossierExport";
+import { HoldToConfirm } from "./motion/MicroInteractions";
 
 export default function CaseView({ caseId, staff, role }: { caseId: string; staff: boolean; role?: string }) {
   const base = staff ? `/api/v1/support/cases/${caseId}` : `/api/v1/disputes/${caseId}`;
@@ -72,8 +73,8 @@ export default function CaseView({ caseId, staff, role }: { caseId: string; staf
 
       {!staff && !closed && <section className="card space-y-2"><label className="label" htmlFor="r">{d.status === "AWAITING_INFORMATION" ? "We need more information. Reply here:" : "Add information to your case"}</label>
         <textarea id="r" className="input h-24" value={text} onChange={(e) => setText(e.target.value)} />
-        <div className="flex gap-2"><button className="btn-primary" disabled={text.trim().length < 3} onClick={() => act(`/api/v1/disputes/${caseId}/additional-information`, { message: text }, "Sent.")}>Send</button>
-          <button className="btn-danger" onClick={() => confirm("Withdraw this case? This cannot be undone.") && act(`/api/v1/disputes/${caseId}/withdraw`, {}, "Case withdrawn.")}>Withdraw case</button></div></section>}
+        <div className="flex flex-wrap items-center gap-2"><button className="btn-primary" disabled={text.trim().length < 3} onClick={() => act(`/api/v1/disputes/${caseId}/additional-information`, { message: text }, "Sent.")}>Send</button>
+          <HoldToConfirm label="Hold to withdraw case" confirmingLabel="Keep holding to withdraw…" doneLabel="Withdrawing" onConfirm={() => act(`/api/v1/disputes/${caseId}/withdraw`, {}, "Case withdrawn.")} /></div></section>}
       {!staff && ["RESOLVED", "REJECTED"].includes(d.status) && <section className="card"><p className="mb-2 text-sm">Outcome: {d.resolution_summary}</p><label className="label" htmlFor="ro">Have new information? Reopen the case:</label><textarea id="ro" className="input h-20" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="btn-ghost mt-2" disabled={text.trim().length < 3} onClick={() => act(`/api/v1/disputes/${caseId}/additional-information`, { message: text }, "Case reopened.")}>Reopen with this information</button></section>}
 

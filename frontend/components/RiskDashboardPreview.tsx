@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { SearchExpand, TabPillGlide } from "@/components/motion/MicroInteractions";
 
 type SampleTxn = {
   id: string;
@@ -283,28 +284,20 @@ export default function RiskDashboardPreview({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 card-3d overflow-hidden flex flex-col">
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/50">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["ALL", "FLAGGED", "UNDER_REVIEW", "VERIFIED"] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setFilter(tab)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
-                    filter === tab
-                      ? "bg-sky-600 text-white"
-                      : "text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-800"
-                  }`}
-                >
-                  {tab.replace(/_/g, " ")}
-                </button>
-              ))}
-            </div>
-            <input
-              type="search"
+            <TabPillGlide
+              tabs={[
+                { id: "ALL", label: "ALL" },
+                { id: "FLAGGED", label: "FLAGGED" },
+                { id: "UNDER_REVIEW", label: "UNDER REVIEW" },
+                { id: "VERIFIED", label: "VERIFIED" },
+              ]}
+              value={filter}
+              onChange={setFilter}
+            />
+            <SearchExpand
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onChange={setQuery}
               placeholder="Search VPA, RRN, category..."
-              className="input-3d !w-full sm:!w-52 !py-1.5 !px-3 text-xs"
             />
           </div>
 

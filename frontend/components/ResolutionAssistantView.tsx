@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { LiquidHeart } from "@/components/motion/MicroInteractions";
 
 type ChatTurn = {
   id: string;
@@ -135,11 +136,14 @@ export default function ResolutionAssistantView() {
             </div>
 
             {t.checklist.length > 0 && (
-              <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-1">
-                {t.checklist.map((c, idx) => (
-                  <li key={idx}>• {c}</li>
-                ))}
-              </ul>
+              <div className="flex flex-wrap items-end justify-between gap-3 pt-1">
+                <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-1">
+                  {t.checklist.map((c, idx) => (
+                    <li key={idx}>• {c}</li>
+                  ))}
+                </ul>
+                <LiquidHeart label="Save guide" />
+              </div>
             )}
           </div>
         ))}

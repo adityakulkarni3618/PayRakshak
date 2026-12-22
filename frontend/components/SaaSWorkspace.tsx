@@ -9,6 +9,8 @@ import TransactionIntelView from "@/components/TransactionIntelView";
 import ComplaintGeneratorView from "@/components/ComplaintGeneratorView";
 import ResolutionAssistantView from "@/components/ResolutionAssistantView";
 import RiskDashboardPreview from "@/components/RiskDashboardPreview";
+import SecurityUiShowcase from "@/components/SecurityUiShowcase";
+import { MagneticButton, VelocityTilt } from "@/components/motion/MicroInteractions";
 import type { DisputeAnalysisResult, StructuredComplaintDraft } from "@/lib/disputeAnalyzer";
 
 type SectionId =
@@ -17,7 +19,8 @@ type SectionId =
   | "analyzer"
   | "generator"
   | "assistant"
-  | "risk";
+  | "risk"
+  | "security-ui";
 
 const NAV_ITEMS: { id: SectionId; label: string; badge?: string; icon: string }[] = [
   { id: "copilot", label: "AI Copilot", badge: "Main", icon: "✨" },
@@ -26,6 +29,7 @@ const NAV_ITEMS: { id: SectionId; label: string; badge?: string; icon: string }[
   { id: "generator", label: "Complaint Generator", icon: "📝" },
   { id: "assistant", label: "Resolution Assistant", icon: "💬" },
   { id: "risk", label: "Risk Insights", icon: "🛡️" },
+  { id: "security-ui", label: "2FA & UI Craft", badge: "New", icon: "🔐" },
 ];
 
 export default function SaaSWorkspace() {
@@ -202,13 +206,12 @@ export default function SaaSWorkspace() {
                       Combines an ML dispute classifier, deterministic ledger consistency checks, generative AI explanation, and NPCI advisory rules — keeping humans in control of every financial decision.
                     </p>
                   </div>
-                  <button
-                    type="button"
+                  <MagneticButton
                     onClick={() => setSection("copilot")}
                     className="btn-3d-primary text-xs"
                   >
                     ⚡ Launch AI Copilot
-                  </button>
+                  </MagneticButton>
                 </div>
 
                 {/* Hybrid Pipeline Visual */}
@@ -257,18 +260,19 @@ export default function SaaSWorkspace() {
                     desc: "Synthetic anomaly dashboard with duplicate RRN warnings, category charts, and risk gauges.",
                   },
                 ].map((card) => (
-                  <button
-                    key={card.id}
-                    type="button"
-                    onClick={() => setSection(card.id)}
-                    className="card-3d p-5 text-left hover:border-sky-400 dark:hover:border-sky-600 transition-colors space-y-2"
-                  >
-                    <div className="font-bold text-sm text-slate-900 dark:text-white">{card.title}</div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{card.desc}</p>
-                    <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 pt-1">
-                      Open Module ➔
-                    </div>
-                  </button>
+                  <VelocityTilt key={card.id} maxDeg={4}>
+                    <button
+                      type="button"
+                      onClick={() => setSection(card.id)}
+                      className="card-3d w-full h-full p-5 text-left hover:border-sky-400 dark:hover:border-sky-600 transition-colors space-y-2"
+                    >
+                      <div className="font-bold text-sm text-slate-900 dark:text-white">{card.title}</div>
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{card.desc}</p>
+                      <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 pt-1">
+                        Open Module ➔
+                      </div>
+                    </button>
+                  </VelocityTilt>
                 ))}
               </div>
 
@@ -308,6 +312,8 @@ export default function SaaSWorkspace() {
           {section === "assistant" && <ResolutionAssistantView />}
 
           {section === "risk" && <RiskDashboardPreview onSendToAi={openInCopilot} />}
+
+          {section === "security-ui" && <SecurityUiShowcase />}
         </main>
 
         {/* Governance Footer */}
