@@ -4,7 +4,7 @@
 > *Your AI-powered financial dispute companion.*
 
 [![Backend Pytest](https://img.shields.io/badge/Backend%20Tests-24%20Cases-brightgreen)](backend/tests/)
-[![Frontend Vitest](https://img.shields.io/badge/Frontend%20Vitest-7%2F7%20Passing-brightgreen)](frontend/__tests__/)
+[![Frontend Vitest](https://img.shields.io/badge/Frontend%20Vitest-9%2F9%20Passing-brightgreen)](frontend/__tests__/)
 [![Next.js](https://img.shields.io/badge/Next.js-14.2.15-blue)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.0-009688)](https://fastapi.tiangolo.com/)
 
@@ -38,20 +38,22 @@ graph TD
 
 ## 🔑 5 Core AI Capabilities (UPIResolve AI 2.0)
 
-1. **AI Financial Dispute Copilot (`CopilotView` + `/api/analyze-dispute`):**
-   - Accepts natural-language payment issues (e.g., *"I transferred ₹5,000 to my friend through Google Pay. My account was debited, but the receiver hasn't received the money."*).
-   - Extracts category, amount, problem summary, required evidence, suggested action, priority, and explains **why** it classified the complaint that way.
+1. **AI Financial Dispute Copilot (`CopilotView` + `/api/analyze-dispute` + `/api/extract-receipt`):**
+   - Accepts natural-language payment issues or UPI payment screenshots (PNG/JPG/WEBP via Gemini Flash Vision) to extract amount, RRN, VPA, and status automatically.
+   - Extracts category, amount, problem summary, required evidence, suggested action, priority, and explains **why** it classified the complaint that way, with safe local draft history.
 2. **AI Transaction Intelligence (`TransactionIntelView` + `/api/transaction-intelligence`):**
    - Supports manual entry or CSV bank statement upload (`USER_IMPORTED`).
    - Runs deterministic consistency rules (`R001_DUPLICATE_EXTERNAL_REF`, `R002_SIMILAR_TXN_WINDOW`, `R003_STATUS_CONTRADICTS_COMPLAINT`, `R010_STATUS_REVERSAL_CONFLICT`, etc.) and uses Gemini/Groq only to explain findings in plain English—never declaring fraud independently.
 3. **AI Complaint Generator (`ComplaintGeneratorView`):**
-   - Generates structured, editable banking complaints (Subject, Transaction Details, Problem Description, Expected Resolution, interactive Evidence Checklist) with one-click Copy and `.txt` export.
-4. **AI Resolution Assistant (`ResolutionAssistantView` + `/api/resolution-chat`):**
-   - Conversational guidance answering common UPI questions while explicitly distinguishing **General NPCI/RBI Guidelines** from **Bank-Specific Policies**.
+   - Generates structured, editable banking complaints (Subject, Transaction Details, Problem Description, Expected Resolution, interactive Evidence Checklist) with Copy, `.txt`, Print PDF, local persistence, and optional 2FA export check.
+4. **AI Resolution Assistant (`ResolutionAssistantView` + `/api/resolution-chat` + `TatTimelineCalculator`):**
+   - Multi-turn conversational guidance answering UPI questions while separating **General NPCI/RBI Guidelines** from **Bank-Specific Policies**, plus an interactive NPCI T+1 / T+5 / T+30 deadline calculator.
 5. **AI Financial Risk Insights (`RiskDashboardPreview`):**
    - Synthetic risk dashboard displaying transaction anomalies, duplicate reference warnings, category distribution, unresolved complaints, circular risk gauges, and AI explanations.
 
-### Full-Stack Portal Capabilities
+### Full-Stack Portal & Production Infrastructure
+- **Apple-Style GSAP 2FA Verifier & 10 Micro-Interactions (`2FA & UI Craft`):** Monochrome `482–916` folding OTP verification and GSAP spring physics integrated across the UI.
+- **Scalable Rate Limiting & Health Probes:** Redis-backed rate limiting (`REDIS_URL` with safe in-memory fallback) on FastAPI, per-IP sliding-window throttling on Next.js AI routes, and `/api/health`.
 - **One-Click Official Dispute Dossier Export (`DossierExport.tsx`)** for Bank Ombudsman / NPCI submissions.
 - **Bank SMS & WhatsApp Alert Parser (`lib/smsParser.ts`)** & **Guided 5-Step Dispute Wizard (`/disputes/new`)**.
 - **Public Case Tracker (`/track`)** & **Server-Side RBAC (`CUSTOMER`, `SUPPORT_AGENT`, `ADMIN`)**.
@@ -96,7 +98,7 @@ py -m pytest -q
 cd frontend
 npm test
 ```
-*Status:* **7 passed out of 7 tests**
+*Status:* **9 passed out of 9 tests**
 
 ---
 
@@ -138,5 +140,6 @@ npm test
   1. **Original Foundation:** FastAPI + SQLAlchemy backend with TF-IDF + Logistic Regression classifier (`app/ml`), deterministic consistency rules (`services/consistency.py`), state-machine audit trail, and `ADVISORY_ONLY` governance (`AGENTS.md`).
   2. **UPIResolve AI 2.0 SaaS Workspace:** Built responsive fintech SaaS workspace (`SaaSWorkspace.tsx`) with sidebar navigation (`AI Copilot`, `Overview`, `Transaction Analyzer`, `Complaint Generator`, `Resolution Assistant`, `Risk Insights`) and zero-login Vercel demo readiness.
   3. **Hybrid AI Server Routes:** Created 3 server-only API routes (`/api/analyze-dispute`, `/api/transaction-intelligence`, `/api/resolution-chat`) powered by **Google Gemini Flash** / **Groq** via `lib/serverAi.ts` with deterministic fallbacks and automatic UPI PIN/OTP redaction.
-  4. **Build & Stability Fixes:** Fixed TypeScript error in `LangProvider.tsx` (`mr`/`bn` locales), removed duplicate `next.config.js`, hardened backend `RateLimitMiddleware` and optional `clamdscan` handling (`utils/scan.py`), and expanded Vitest coverage to 7 passing tests.
+  4. **Build & Stability Fixes:** Fixed TypeScript error in `LangProvider.tsx` (`mr`/`bn` locales), removed duplicate `next.config.js`, hardened backend `RateLimitMiddleware` and optional `clamdscan` handling (`utils/scan.py`), and expanded Vitest coverage to 9 passing tests.
+  5. **Production Hardening & UI Craft:** Added Gemini Flash Vision receipt screenshot OCR (`/api/extract-receipt`), multi-turn Resolution Assistant with NPCI TAT deadline calculator, Redis-backed rate limiting (`services/ratelimit.py`), Apple-style GSAP folding 2FA verifier + 10 micro-interactions, and resilient `error.tsx`/`not-found.tsx` handlers.
 - **Guardrails Enforced:** API keys stay strictly server-side; AI never executes refunds or overrides deterministic findings (`ADVISORY_ONLY`); synthetic demo datasets are explicitly labeled `SYNTHETIC`; CSV uploads are labeled `USER_IMPORTED`.

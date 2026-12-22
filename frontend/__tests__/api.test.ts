@@ -6,6 +6,8 @@ import {
   runDeterministicConsistencyChecks,
   SAMPLE_STATEMENT_CSV,
 } from "../lib/consistencyRules";
+import { calculateNpciTimeline } from "../lib/tatCalculator";
+import { checkApiRateLimit } from "../lib/apiRateLimit";
 
 describe("Frontend API Helpers", () => {
   it("formats currency in INR correctly", () => {
@@ -64,5 +66,25 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
 
     const revFindings = runDeterministicConsistencyChecks(parsed.items[4], parsed.items);
     expect(revFindings.map((f) => f.ruleId)).toContain("R010_STATUS_REVERSAL_CONFLICT");
+  });
+
+  it("computes NPCI T+1 / T+5 / T+30 turnaround milestones accurately", () => {
+    const now = new Date("2026-12-22T12:00:00Z");
+    const recent = calculateNpciTimeline("2026-12-20T10:00:00Z", "FAILED_TRANSACTION", now);
+    expect(recent.autoReversalOverdue).toBe(true);
+    expect(recent.ombudsmanEligible).toBe(false);
+    expect(recent.milestones).toHaveLength(4);
+
+    const old = calculateNpciTimeline("2026-11-10T10:00:00Z", "FAILED_TRANSACTION", now);
+    expect(old.ombudsmanEligible).toBe(true);
+  });
+
+  it("enforces per-IP sliding-window API rate limits cleanly", () => {
+    const ip = `test-${Date.now()}`;
+    expect(checkApiRateLimit(ip, "unit", 2, 60_000).allowed).toBe(true);
+    expect(checkApiRateLimit(ip, "unit", 2, 60_000).allowed).toBe(true);
+    const blocked = checkApiRateLimit(ip, "unit", 2, 60_000);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThanOrEqual(1);
   });
 });
