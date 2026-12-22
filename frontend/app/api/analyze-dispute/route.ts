@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkApiRateLimit, getClientIp } from "@/lib/apiRateLimit";
 import {
   analyzeDisputeLocally,
   DisputeAnalysisResult,
@@ -137,6 +138,14 @@ function mergeLlmResponse(
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req.headers);
+  const rl = checkApiRateLimit(ip, "analyze-dispute", 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a few seconds before trying again." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   try {
     const body = await req.json().catch(() => ({}));
     const rawText = typeof body?.text === "string" ? body.text.trim() : "";

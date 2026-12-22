@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkApiRateLimit, getClientIp } from "@/lib/apiRateLimit";
 import { redactSensitiveTokens } from "@/lib/disputeAnalyzer";
 import { callServerJsonLlm } from "@/lib/serverAi";
 
@@ -100,6 +101,14 @@ function fallbackResolutionAnswer(q: string) {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req.headers);
+  const rl = checkApiRateLimit(ip, "resolution-chat", 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many questions right now. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   try {
     const body = await req.json().catch(() => ({}));
     const rawQ = typeof body?.question === "string" ? body.question.trim() : "";
@@ -107,12 +116,24 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Please enter a question." }, { status: 400 });
     }
     const cleanQ = redactSensitiveTokens(rawQ.slice(0, 1000));
+    const rawHistory = Array.isArray(body?.history) ? body.history.slice(-6) : [];
+    const historyBlock = rawHistory
+      .filter((h: any) => typeof h?.question === "string" && typeof h?.answer === "string")
+      .map(
+        (h: any) =>
+          `User: ${redactSensitiveTokens(h.question.slice(0, 300))}\nAssistant: ${redactSensitiveTokens(
+            h.answer.slice(0, 400)
+          )}`
+      )
+      .join("\n\n");
+
     const fb = fallbackResolutionAnswer(cleanQ);
 
-    const llm = await callServerJsonLlm(
-      SYSTEM_PROMPT,
-      `User question about UPI disputes:\n"${cleanQ}"`
-    );
+    const prompt = historyBlock
+      ? `Prior conversation:\n${historyBlock}\n\nLatest follow-up question:\n"${cleanQ}"`
+      : `User question about UPI disputes:\n"${cleanQ}"`;
+
+    const llm = await callServerJsonLlm(SYSTEM_PROMPT, prompt);
 
     if (llm?.data && typeof llm.data.answer === "string") {
       return NextResponse.json({
