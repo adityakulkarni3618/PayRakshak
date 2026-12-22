@@ -9,6 +9,7 @@ import {
 } from "@/lib/disputeAnalyzer";
 import { ButtonToProgress, OriginAwareMenu } from "@/components/motion/MicroInteractions";
 import AppleOtpVerify from "@/components/AppleOtpVerify";
+import { loadSavedComplaintDraft, saveComplaintDraft } from "@/lib/localDrafts";
 
 export default function ComplaintGeneratorView({
   seededDraft,
@@ -28,8 +29,19 @@ export default function ComplaintGeneratorView({
       setQuickPrompt(seededDraft.rawInput);
       setDraft(seededDraft.draft);
       setChecked({});
+      saveComplaintDraft(seededDraft.rawInput, seededDraft.draft);
+    } else {
+      const saved = loadSavedComplaintDraft();
+      if (saved) {
+        setQuickPrompt(saved.prompt);
+        setDraft(saved.draft);
+      }
     }
   }, [seededDraft]);
+
+  useEffect(() => {
+    saveComplaintDraft(quickPrompt, draft);
+  }, [quickPrompt, draft]);
 
   async function generateFromText() {
     if (quickPrompt.trim().length < 10) return;

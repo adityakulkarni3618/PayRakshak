@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeProvider";
 import { LangToggle } from "@/components/LangProvider";
@@ -41,6 +41,19 @@ export default function SaaSWorkspace() {
     rawInput: string;
   } | null>(null);
   const [lastAnalysis, setLastAnalysis] = useState<DisputeAnalysisResult | null>(null);
+  const [healthMode, setHealthMode] = useState<string>("Checking AI…");
+
+  useEffect(() => {
+    fetch("/api/health")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.ai?.geminiConfigured && d?.ai?.groqConfigured) setHealthMode("Gemini + Groq Ready");
+        else if (d?.ai?.geminiConfigured) setHealthMode("Gemini Flash Ready");
+        else if (d?.ai?.groqConfigured) setHealthMode("Groq Llama Ready");
+        else setHealthMode("Deterministic Advisory");
+      })
+      .catch(() => setHealthMode("Deterministic Advisory"));
+  }, []);
 
   function openInCopilot(promptText: string) {
     setCopilotPrompt({ text: promptText, key: Date.now() });
@@ -158,6 +171,9 @@ export default function SaaSWorkspace() {
             <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               ADVISORY_ONLY Protocol
+            </div>
+            <div className="text-[11px] font-mono text-sky-700 dark:text-sky-400">
+              Engine: {healthMode}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
               AI recommends and explains; humans review and decide. Never executes refunds automatically.

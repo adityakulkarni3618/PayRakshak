@@ -3,6 +3,12 @@
 import { useEffect, useState } from "react";
 import type { DisputeAnalysisResult } from "@/lib/disputeAnalyzer";
 import { MagneticButton, SkeletonHandoff } from "@/components/motion/MicroInteractions";
+import {
+  clearAllLocalDrafts,
+  loadCopilotHistory,
+  saveCopilotEntry,
+  SavedCopilotEntry,
+} from "@/lib/localDrafts";
 
 const COPILOT_PRESETS = [
   {
@@ -50,9 +56,65 @@ export default function CopilotView({
 }) {
   const [text, setText] = useState(COPILOT_PRESETS[0].text);
   const [loading, setLoading] = useState(false);
+  const [scanningReceipt, setScanningReceipt] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
   const [error, setError] = useState("");
+  const [receiptInfo, setReceiptInfo] = useState("");
   const [result, setResult] = useState<DisputeAnalysisResult | null>(null);
+  const [history, setHistory] = useState<SavedCopilotEntry[]>([]);
+
+  async function handleScreenshotUpload(file: File) {
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      setError("Please select a PNG, JPG, or WEBP payment screenshot.");
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      setError("Screenshot must be 4 MB or smaller.");
+      return;
+    }
+    setError("");
+    setReceiptInfo("");
+    setScanningReceipt(true);
+    try {
+      const base64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = String(reader.result || "");
+          const idx = res.indexOf(",");
+          resolve(idx >= 0 ? res.slice(idx + 1) : res);
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+
+      const resp = await fetch("/api/extract-receipt", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ imageBase64: base64, mimeType: file.type }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        setError(data?.error || "Could not scan receipt.");
+        return;
+      }
+      const parts = [
+        data.appName ? `${data.appName} screenshot` : "UPI screenshot",
+        data.amount ? `Amount ₹${data.amount}` : null,
+        data.vpa ? `to ${data.vpa}` : null,
+        data.rrn ? `Ref ${data.rrn}` : null,
+        data.status && data.status !== "UNKNOWN" ? `Status ${data.status}` : null,
+      ].filter(Boolean);
+
+      const composed = `${data.draftDescription} (${parts.join(" · ")})`;
+      setReceiptInfo(`Extracted via ${data.engineLabel}: ${parts.join(" · ")}`);
+      setText(composed);
+      await analyze(composed);
+    } catch {
+      setError("Unable to read receipt image right now.");
+    } finally {
+      setScanningReceipt(false);
+    }
+  }
 
   async function analyze(promptText: string) {
     const clean = promptText.trim();
@@ -76,6 +138,15 @@ export default function CopilotView({
       if (!res.ok) throw new Error(data?.error || "Analysis failed.");
       await new Promise((r) => setTimeout(r, 400));
       setResult(data);
+      saveCopilotEntry({
+        id: String(Date.now()),
+        timestamp: new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+        input: clean,
+        category: data.complaintCategory,
+        amount: data.transactionAmount,
+        status: data.transactionStatus,
+      });
+      setHistory(loadCopilotHistory());
       onAnalysisComplete?.(data);
     } catch (e: any) {
       setError(e?.message || "Unable to analyze complaint right now.");
@@ -87,6 +158,7 @@ export default function CopilotView({
   }
 
   useEffect(() => {
+    setHistory(loadCopilotHistory());
     analyze(COPILOT_PRESETS[0].text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -155,12 +227,28 @@ export default function CopilotView({
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            🔒 Security: Never enter your UPI PIN, MPIN, or OTP. Accidental digits are auto-redacted.
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-sky-500 transition-colors">
+              <span>{scanningReceipt ? "Scanning screenshot…" : "📷 Scan UPI Screenshot"}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                disabled={scanningReceipt || loading}
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleScreenshotUpload(file);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              🔒 Never enter UPI PIN/OTP (auto-redacted).
+            </span>
+          </div>
           <MagneticButton
             type="button"
-            disabled={loading}
+            disabled={loading || scanningReceipt}
             onClick={() => analyze(text)}
             className="btn-3d-primary gap-2"
           >
@@ -174,6 +262,44 @@ export default function CopilotView({
             )}
           </MagneticButton>
         </div>
+
+        {receiptInfo && (
+          <div className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/30 px-4 py-2 text-xs text-sky-800 dark:text-sky-200">
+            {receiptInfo}
+          </div>
+        )}
+
+        {history.length > 0 && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-slate-400 font-semibold uppercase tracking-wider">Saved Locally:</span>
+              {history.slice(0, 3).map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => {
+                    setText(h.input);
+                    analyze(h.input);
+                  }}
+                  className="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 truncate max-w-[200px]"
+                  title={h.input}
+                >
+                  {h.category} · {h.amount}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                clearAllLocalDrafts();
+                setHistory([]);
+              }}
+              className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+            >
+              Clear Local History
+            </button>
+          </div>
+        )}
 
         {error && (
           <div className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">

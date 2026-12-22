@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LiquidHeart } from "@/components/motion/MicroInteractions";
+import TatTimelineCalculator from "@/components/TatTimelineCalculator";
 
 type ChatTurn = {
   id: string;
@@ -52,7 +53,10 @@ export default function ResolutionAssistantView() {
       const res = await fetch("/api/resolution-chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: clean }),
+        body: JSON.stringify({
+          question: clean,
+          history: turns.map((t) => ({ question: t.question, answer: t.answer })),
+        }),
       });
       const data = await res.json();
       if (res.ok) {
@@ -167,6 +171,9 @@ export default function ResolutionAssistantView() {
           {busy ? "Thinking…" : "Ask Resolution Assistant"}
         </button>
       </form>
+
+      {/* Interactive NPCI / RBI Turnaround Deadline Calculator */}
+      <TatTimelineCalculator />
     </div>
   );
 }
