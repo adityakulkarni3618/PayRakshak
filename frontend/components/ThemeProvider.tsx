@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
+import gsap from "gsap";
 
 type Theme = "light" | "dark";
 
@@ -59,10 +60,27 @@ export function useTheme() {
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const { theme, toggleTheme } = useTheme();
+  const btnRef = useRef<HTMLButtonElement>(null);
+
+  function handleToggle() {
+    toggleTheme();
+    if (
+      btnRef.current &&
+      typeof window !== "undefined" &&
+      !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      gsap.fromTo(
+        btnRef.current,
+        { scaleX: 1.2, scaleY: 0.82 },
+        { scaleX: 1, scaleY: 1, duration: 0.4, ease: "elastic.out(1.1, 0.5)" }
+      );
+    }
+  }
 
   return (
     <button
-      onClick={toggleTheme}
+      ref={btnRef}
+      onClick={handleToggle}
       type="button"
       className={`inline-flex items-center justify-center p-2 rounded-lg transition-colors border ${
         theme === "dark"

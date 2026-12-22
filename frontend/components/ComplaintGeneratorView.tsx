@@ -7,6 +7,8 @@ import {
   formatComplaintText,
   StructuredComplaintDraft,
 } from "@/lib/disputeAnalyzer";
+import { ButtonToProgress, OriginAwareMenu } from "@/components/motion/MicroInteractions";
+import AppleOtpVerify from "@/components/AppleOtpVerify";
 
 export default function ComplaintGeneratorView({
   seededDraft,
@@ -19,6 +21,7 @@ export default function ComplaintGeneratorView({
   const [checked, setChecked] = useState<Record<number, boolean>>({});
   const [generating, setGenerating] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [show2fa, setShow2fa] = useState(false);
 
   useEffect(() => {
     if (seededDraft) {
@@ -191,20 +194,36 @@ export default function ComplaintGeneratorView({
           </div>
 
           <div className="card-3d p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">Export Preview</h3>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={copyAll} className="btn-3d-secondary !px-3 !py-1.5 text-xs">
-                  {copied ? "✓ Copied" : "Copy"}
-                </button>
-                <button type="button" onClick={downloadTxt} className="btn-3d-secondary !px-3 !py-1.5 text-xs">
-                  .txt
-                </button>
-                <button type="button" onClick={printPdf} className="btn-3d-primary !px-3 !py-1.5 text-xs">
-                  Print PDF
-                </button>
+                <OriginAwareMenu
+                  label={copied ? "✓ Copied" : "Export"}
+                  items={[
+                    { label: "Copy Formal Complaint", onClick: copyAll },
+                    { label: "Download .txt File", onClick: downloadTxt },
+                    { label: "Print Official PDF", onClick: printPdf },
+                    { label: "2FA Verify Export (482–916)", onClick: () => setShow2fa((v) => !v) },
+                  ]}
+                />
+                <ButtonToProgress idleLabel="Print PDF" doneLabel="Opened" onRun={printPdf} />
               </div>
             </div>
+            {show2fa && (
+              <div className="pt-2">
+                <AppleOtpVerify
+                  expectedCode="482916"
+                  title="Verify Account Export"
+                  subtitle="Optional PayRakshak 2-step check (demo: 482–916)"
+                  onSuccess={() => {
+                    setTimeout(() => {
+                      printPdf();
+                      setShow2fa(false);
+                    }, 900);
+                  }}
+                />
+              </div>
+            )}
             <pre className="whitespace-pre-wrap font-sans text-xs text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/70 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 max-h-64 overflow-y-auto">
               {fullText}
             </pre>
