@@ -6,6 +6,8 @@ __pycache__/
 .env
 .env*.local
 *.db
+*.mp4
+*.tsbuildinfo
 backend/uploads/*
 !backend/uploads/.gitkeep
 backend/model_store/*

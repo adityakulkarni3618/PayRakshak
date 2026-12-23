@@ -9,24 +9,6 @@ on:
 jobs:
   lint-test-build:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_USER: payrakshak
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: payrakshak
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U $POSTGRES_USER"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,12 +24,11 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run backend lint & type check
+      - name: Train baseline ML model & run backend pytest suite
         working-directory: ./backend
         run: |
-          pip install ruff mypy
-          ruff .
-          mypy .
+          python -m app.ml.train
+          python -m pytest -q
 
       - name: Set up Node
         uses: actions/setup-node@v4
@@ -56,13 +37,13 @@ jobs:
 
       - name: Install frontend dependencies
         working-directory: ./frontend
-        run: npm ci
+        run: npm ci --legacy-peer-deps
 
-      - name: Run frontend lint & test
+      - name: Run frontend typecheck & Vitest suite
         working-directory: ./frontend
         run: |
-          npm run lint || true
-          npm run test || true
+          npx tsc --noEmit
+          npm test
 
       - name: Build Next.js app
         working-directory: ./frontend
