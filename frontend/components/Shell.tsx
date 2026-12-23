@@ -11,9 +11,9 @@ import { LangToggle } from "./LangProvider";
 
 const NAV: Record<string, [string, string][]
 > = {
-  CUSTOMER: [["/dashboard", "Dashboard"], ["/transactions", "Transactions"], ["/disputes", "My cases"], ["/track", "Track case"]],
-  SUPPORT_AGENT: [["/support", "Case queue"]],
-  ADMIN: [["/support", "Case queue"], ["/admin", "Admin"]],
+  CUSTOMER: [["/dashboard", "Dashboard"], ["/transactions", "Transactions"], ["/disputes", "My cases"], ["/track", "Track case"], ["/profile", "Profile"]],
+  SUPPORT_AGENT: [["/support", "Case queue"], ["/profile", "Profile"]],
+  ADMIN: [["/support", "Case queue"], ["/admin", "Admin"], ["/profile", "Profile"]],
 };
 
 export default function Shell({ children, roles }: { children: React.ReactNode; roles?: string[] }) {

@@ -127,13 +127,33 @@ export async function POST(req: NextRequest) {
       )
       .join("\n\n");
 
+    const pBank =
+      typeof body?.profileContext?.primaryBank === "string"
+        ? redactSensitiveTokens(body.profileContext.primaryBank.trim().slice(0, 80))
+        : "";
+    const pPsp =
+      typeof body?.profileContext?.preferredPsp === "string"
+        ? redactSensitiveTokens(body.profileContext.preferredPsp.trim().slice(0, 40))
+        : "";
+    const profileLine =
+      pBank || pPsp
+        ? `User profile preferences: Issuing Bank=${pBank || "unspecified"}, UPI App=${pPsp || "unspecified"}. Tailor the Bank-Specific Policy Note accordingly.`
+        : "";
+
     const fb = fallbackResolutionAnswer(cleanQ);
+    if (pBank || pPsp) {
+      fb.bankSpecificNote = `For ${[pPsp, pBank].filter(Boolean).join(" / ")}: open the transaction detail screen inside ${
+        pPsp || "your UPI app"
+      } to raise an in-app ticket with your RRN, or contact ${pBank || "your issuing bank"}'s official UPI grievance cell if T+1 has elapsed.`;
+    }
 
-    const prompt = historyBlock
-      ? `Prior conversation:\n${historyBlock}\n\nLatest follow-up question:\n"${cleanQ}"`
-      : `User question about UPI disputes:\n"${cleanQ}"`;
+    const promptParts = [
+      profileLine,
+      historyBlock ? `Prior conversation:\n${historyBlock}` : "",
+      `Question about UPI disputes:\n"${cleanQ}"`,
+    ].filter(Boolean);
 
-    const llm = await callServerJsonLlm(SYSTEM_PROMPT, prompt);
+    const llm = await callServerJsonLlm(SYSTEM_PROMPT, promptParts.join("\n\n"));
 
     if (llm?.data && typeof llm.data.answer === "string") {
       return NextResponse.json({

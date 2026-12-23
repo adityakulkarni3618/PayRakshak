@@ -10,8 +10,10 @@ import ComplaintGeneratorView from "@/components/ComplaintGeneratorView";
 import ResolutionAssistantView from "@/components/ResolutionAssistantView";
 import RiskDashboardPreview from "@/components/RiskDashboardPreview";
 import SecurityUiShowcase from "@/components/SecurityUiShowcase";
+import ProfileView from "@/components/ProfileView";
 import { MagneticButton, VelocityTilt } from "@/components/motion/MicroInteractions";
 import type { DisputeAnalysisResult, StructuredComplaintDraft } from "@/lib/disputeAnalyzer";
+import { DEFAULT_PROFILE, loadLocalProfile, UserProfileData } from "@/lib/userProfile";
 
 type SectionId =
   | "copilot"
@@ -20,7 +22,8 @@ type SectionId =
   | "generator"
   | "assistant"
   | "risk"
-  | "security-ui";
+  | "security-ui"
+  | "profile";
 
 const NAV_ITEMS: { id: SectionId; label: string; badge?: string; icon: string }[] = [
   { id: "copilot", label: "AI Copilot", badge: "Main", icon: "✨" },
@@ -30,6 +33,7 @@ const NAV_ITEMS: { id: SectionId; label: string; badge?: string; icon: string }[
   { id: "assistant", label: "Resolution Assistant", icon: "💬" },
   { id: "risk", label: "Risk Insights", icon: "🛡️" },
   { id: "security-ui", label: "2FA & UI Craft", badge: "New", icon: "🔐" },
+  { id: "profile", label: "User Profile", icon: "👤" },
 ];
 
 export default function SaaSWorkspace() {
@@ -42,8 +46,10 @@ export default function SaaSWorkspace() {
   } | null>(null);
   const [lastAnalysis, setLastAnalysis] = useState<DisputeAnalysisResult | null>(null);
   const [healthMode, setHealthMode] = useState<string>("Checking AI…");
+  const [userProfile, setUserProfile] = useState<UserProfileData>(DEFAULT_PROFILE);
 
   useEffect(() => {
+    setUserProfile(loadLocalProfile());
     fetch("/api/health")
       .then((r) => r.json())
       .then((d) => {
@@ -323,13 +329,17 @@ export default function SaaSWorkspace() {
 
           {section === "analyzer" && <TransactionIntelView />}
 
-          {section === "generator" && <ComplaintGeneratorView seededDraft={seededDraft} />}
+          {section === "generator" && (
+            <ComplaintGeneratorView seededDraft={seededDraft} userProfile={userProfile} />
+          )}
 
-          {section === "assistant" && <ResolutionAssistantView />}
+          {section === "assistant" && <ResolutionAssistantView userProfile={userProfile} />}
 
           {section === "risk" && <RiskDashboardPreview onSendToAi={openInCopilot} />}
 
           {section === "security-ui" && <SecurityUiShowcase />}
+
+          {section === "profile" && <ProfileView onProfileChange={setUserProfile} />}
         </main>
 
         {/* Governance Footer */}

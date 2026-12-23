@@ -10,11 +10,14 @@ import {
 import { ButtonToProgress, OriginAwareMenu } from "@/components/motion/MicroInteractions";
 import AppleOtpVerify from "@/components/AppleOtpVerify";
 import { loadSavedComplaintDraft, saveComplaintDraft } from "@/lib/localDrafts";
+import { formatProfileContextLine, UserProfileData } from "@/lib/userProfile";
 
 export default function ComplaintGeneratorView({
   seededDraft,
+  userProfile,
 }: {
   seededDraft?: { draft: StructuredComplaintDraft; rawInput: string } | null;
+  userProfile?: UserProfileData;
 }) {
   const initial = analyzeDisputeLocally("₹2,000 deducted twice for one payment.");
   const [quickPrompt, setQuickPrompt] = useState("₹2,000 deducted twice for one payment.");
@@ -24,20 +27,36 @@ export default function ComplaintGeneratorView({
   const [copied, setCopied] = useState(false);
   const [show2fa, setShow2fa] = useState(false);
 
+  const profileLine = userProfile ? formatProfileContextLine(userProfile) : "";
+
+  function applyProfileDetails(d: StructuredComplaintDraft): StructuredComplaintDraft {
+    if (!profileLine || d.transactionDetails.includes("Complainant:") || d.transactionDetails.includes("Sender VPA:")) {
+      return d;
+    }
+    return {
+      ...d,
+      transactionDetails: `${d.transactionDetails}\n${profileLine}`,
+    };
+  }
+
   useEffect(() => {
     if (seededDraft) {
       setQuickPrompt(seededDraft.rawInput);
-      setDraft(seededDraft.draft);
+      const next = applyProfileDetails(seededDraft.draft);
+      setDraft(next);
       setChecked({});
-      saveComplaintDraft(seededDraft.rawInput, seededDraft.draft);
+      saveComplaintDraft(seededDraft.rawInput, next);
     } else {
       const saved = loadSavedComplaintDraft();
       if (saved) {
         setQuickPrompt(saved.prompt);
-        setDraft(saved.draft);
+        setDraft(applyProfileDetails(saved.draft));
+      } else if (profileLine) {
+        setDraft((prev) => applyProfileDetails(prev));
       }
     }
-  }, [seededDraft]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seededDraft, profileLine]);
 
   useEffect(() => {
     saveComplaintDraft(quickPrompt, draft);
@@ -54,7 +73,7 @@ export default function ComplaintGeneratorView({
       });
       const data: DisputeAnalysisResult = await res.json();
       if (res.ok && data?.complaintDraft) {
-        setDraft(data.complaintDraft);
+        setDraft(applyProfileDetails(data.complaintDraft));
         setChecked({});
       }
     } finally {
