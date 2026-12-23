@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { LiquidHeart } from "@/components/motion/MicroInteractions";
 import TatTimelineCalculator from "@/components/TatTimelineCalculator";
+import BankDirectoryCard from "@/components/BankDirectoryCard";
+import type { UserProfileData } from "@/lib/userProfile";
 
 type ChatTurn = {
   id: string;
@@ -22,7 +24,11 @@ const FAQ_CHIPS = [
   "What does pending transaction status mean?",
 ];
 
-export default function ResolutionAssistantView() {
+export default function ResolutionAssistantView({
+  userProfile,
+}: {
+  userProfile?: UserProfileData;
+}) {
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([
@@ -56,6 +62,12 @@ export default function ResolutionAssistantView() {
         body: JSON.stringify({
           question: clean,
           history: turns.map((t) => ({ question: t.question, answer: t.answer })),
+          profileContext: userProfile
+            ? {
+                primaryBank: userProfile.primaryBank,
+                preferredPsp: userProfile.preferredPsp,
+              }
+            : undefined,
         }),
       });
       const data = await res.json();
@@ -174,6 +186,9 @@ export default function ResolutionAssistantView() {
 
       {/* Interactive NPCI / RBI Turnaround Deadline Calculator */}
       <TatTimelineCalculator />
+
+      {/* Official Bank & NPCI Grievance Directory */}
+      <BankDirectoryCard userProfile={userProfile} />
     </div>
   );
 }
