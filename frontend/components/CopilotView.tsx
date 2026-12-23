@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import type { DisputeAnalysisResult } from "@/lib/disputeAnalyzer";
 import { MagneticButton, SkeletonHandoff } from "@/components/motion/MicroInteractions";
 import VoiceComplaintInput from "@/components/VoiceComplaintInput";
@@ -432,13 +433,21 @@ export default function CopilotView({
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
                   {result.advisoryNotice}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => onSendToGenerator(result, text)}
-                  className="btn-3d-primary text-xs w-full sm:w-auto"
-                >
-                  Open in Complaint Generator ➔
-                </button>
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  <Link
+                    href={`/disputes/new?cat=${encodeURIComponent(result.categoryCode)}&desc=${encodeURIComponent(text.slice(0, 1000))}${result.extracted.amount ? `&claimed=${encodeURIComponent(result.extracted.amount)}` : ""}`}
+                    className="btn-3d-secondary text-xs flex-1 sm:flex-none"
+                  >
+                    File Official Case
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => onSendToGenerator(result, text)}
+                    className="btn-3d-primary text-xs flex-1 sm:flex-none"
+                  >
+                    Open in Complaint Generator ➔
+                  </button>
+                </div>
               </div>
             </div>
           </div>

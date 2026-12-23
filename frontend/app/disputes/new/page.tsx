@@ -5,6 +5,7 @@ import { api, fmtDate, money, pretty } from "@/lib/api";
 import Shell from "@/components/Shell";
 import { Badge, Notice, Skeleton, useLoad } from "@/components/ui";
 import { parseUpiSms } from "@/lib/smsParser";
+import { redactSensitiveTokens } from "@/lib/disputeAnalyzer";
 
 const CATS = [
   "FAILED_TRANSACTION",
@@ -23,8 +24,18 @@ function Wizard() {
   const key = useMemo(() => crypto.randomUUID(), []);
   const txns = useLoad(() => api("/api/v1/transactions?page_size=100"));
 
+  const initialCat = sp.get("cat");
+  const initialDesc = sp.get("desc");
+  const initialClaimed = sp.get("claimed");
+
   const [step, setStep] = useState(1);
-  const [f, setF] = useState({ txn: sp.get("txn") || "", cat: "HELP", desc: "", claimed: "", order: "" });
+  const [f, setF] = useState({
+    txn: sp.get("txn") || "",
+    cat: initialCat && CATS.includes(initialCat) ? initialCat : "HELP",
+    desc: initialDesc ? redactSensitiveTokens(initialDesc).slice(0, 2000) : "",
+    claimed: initialClaimed ? initialClaimed.replace(/[^\d.]/g, "") : "",
+    order: "",
+  });
   const [files, setFiles] = useState<File[]>([]);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);

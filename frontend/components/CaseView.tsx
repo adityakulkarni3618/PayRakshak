@@ -11,6 +11,33 @@ export default function CaseView({ caseId, staff, role }: { caseId: string; staf
   const tl = useLoad(() => api(`/api/v1/disputes/${caseId}/timeline`), [caseId, d?.status, d?.updated_at]);
   const [text, setText] = useState("");
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [brief, setBrief] = useState<any>(null);
+  const [briefBusy, setBriefBusy] = useState(false);
+
+  async function generateStaffBrief() {
+    if (!d || briefBusy) return;
+    setBriefBusy(true);
+    try {
+      const res = await fetch("/api/staff-brief", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          case_id: d.case_id,
+          status: d.status,
+          effective_category: d.effective_category,
+          description: d.description,
+          findings: d.findings || [],
+          missing_information: d.recommendation?.missing_information || [],
+          recommended_action: d.recommendation?.action || "UNDER_REVIEW",
+          evidence_count: (d.evidence || []).length,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) setBrief(data);
+    } finally {
+      setBriefBusy(false);
+    }
+  }
   const act = async (path: string, body?: unknown, okText = "Done.") => {
     try { await api(path, { body: body ?? {} }); setMsg({ kind: "ok", text: okText }); setText(""); reload(); } catch (e: any) { setMsg({ kind: "error", text: e.message }); }
   };
@@ -78,7 +105,48 @@ export default function CaseView({ caseId, staff, role }: { caseId: string; staf
       {!staff && ["RESOLVED", "REJECTED"].includes(d.status) && <section className="card"><p className="mb-2 text-sm">Outcome: {d.resolution_summary}</p><label className="label" htmlFor="ro">Have new information? Reopen the case:</label><textarea id="ro" className="input h-20" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="btn-ghost mt-2" disabled={text.trim().length < 3} onClick={() => act(`/api/v1/disputes/${caseId}/additional-information`, { message: text }, "Case reopened.")}>Reopen with this information</button></section>}
 
-      {staff && <section className="card space-y-3"><h2 className="font-medium">Reviewer actions</h2>
+      {staff && <section className="card space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-medium">Reviewer actions</h2>
+          <button
+            type="button"
+            disabled={briefBusy}
+            onClick={generateStaffBrief}
+            className="btn-ghost !px-3 !py-1.5 text-xs"
+          >
+            {briefBusy ? "Generating AI Brief…" : "✨ Generate AI Reviewer Brief"}
+          </button>
+        </div>
+
+        {brief && (
+          <div className="rounded-xl border border-sky-200 dark:border-sky-900/60 bg-sky-50/70 dark:bg-sky-950/25 p-4 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold uppercase tracking-wider text-sky-800 dark:text-sky-300">
+                AI Reviewer Brief ({brief.executionMode})
+              </span>
+              <span className="font-mono text-[10px] text-sky-700 dark:text-sky-400">
+                {brief.engineLabel}
+              </span>
+            </div>
+            <p className="text-slate-800 dark:text-slate-200 leading-relaxed">{brief.executiveSummary}</p>
+            <p className="text-slate-700 dark:text-slate-300">
+              <b>Recommended Human Step:</b> {brief.recommendedHumanStep}
+            </p>
+            <div className="pt-1 flex flex-wrap items-center justify-between gap-2 border-t border-sky-200/70 dark:border-sky-800/50">
+              <span className="text-slate-600 dark:text-slate-400 truncate max-w-md">
+                Suggested info request: &ldquo;{brief.suggestedCustomerRequest}&rdquo;
+              </span>
+              <button
+                type="button"
+                onClick={() => setText(brief.suggestedCustomerRequest)}
+                className="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white font-semibold"
+              >
+                Use Draft in Box ↓
+              </button>
+            </div>
+          </div>
+        )}
+
         <textarea className="input h-24" aria-label="Note or message" placeholder="Note, message to customer, or decision reason" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-wrap gap-2">
           <button className="btn-ghost" onClick={() => act(`/api/v1/support/cases/${caseId}/assign`, {}, "Assigned to you.")}>Assign to me</button>
