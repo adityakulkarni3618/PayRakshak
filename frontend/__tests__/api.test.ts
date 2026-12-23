@@ -8,6 +8,15 @@ import {
 } from "../lib/consistencyRules";
 import { calculateNpciTimeline } from "../lib/tatCalculator";
 import { checkApiRateLimit } from "../lib/apiRateLimit";
+import {
+  DEFAULT_PROFILE,
+  formatProfileContextLine,
+  isValidUpiVpa,
+} from "../lib/userProfile";
+import {
+  findBankDirectoryEntry,
+  findPspChannel,
+} from "../lib/bankGrievanceDirectory";
 
 describe("Frontend API Helpers", () => {
   it("formats currency in INR correctly", () => {
@@ -86,5 +95,35 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
     const blocked = checkApiRateLimit(ip, "unit", 2, 60_000);
     expect(blocked.allowed).toBe(false);
     expect(blocked.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+  });
+
+  it("validates UPI VPAs and formats safe profile signatures", () => {
+    expect(isValidUpiVpa("aditya@okicici")).toBe(true);
+    expect(isValidUpiVpa("invalid-vpa")).toBe(false);
+    expect(isValidUpiVpa("")).toBe(true);
+
+    const line = formatProfileContextLine({
+      ...DEFAULT_PROFILE,
+      fullName: "Aditya K",
+      upiVpa: "aditya@okicici",
+      primaryBank: "HDFC Bank",
+      preferredPsp: "Google Pay",
+      phoneLast4: "4321",
+    });
+    expect(line).toContain("Aditya K");
+    expect(line).toContain("aditya@okicici");
+    expect(line).toContain("HDFC Bank");
+    expect(line).toContain("••••••4321");
+  });
+
+  it("looks up official bank and PSP grievance channels reliably", () => {
+    const hdfc = findBankDirectoryEntry("HDFC Bank");
+    expect(hdfc?.officialDomain).toBe("hdfcbank.com");
+    const sbi = findBankDirectoryEntry("SBI");
+    expect(sbi?.id).toBe("sbi");
+    expect(findBankDirectoryEntry("")).toBeNull();
+
+    const gpay = findPspChannel("Google Pay");
+    expect(gpay?.officialHelpUrl).toContain("support.google.com");
   });
 });
