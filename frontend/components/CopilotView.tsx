@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { DisputeAnalysisResult } from "@/lib/disputeAnalyzer";
 import { MagneticButton, SkeletonHandoff } from "@/components/motion/MicroInteractions";
+import VoiceComplaintInput from "@/components/VoiceComplaintInput";
 import {
   clearAllLocalDrafts,
   loadCopilotHistory,
@@ -242,6 +243,13 @@ export default function CopilotView({
                 }}
               />
             </label>
+            <VoiceComplaintInput
+              disabled={loading || scanningReceipt}
+              onTranscript={(spoken) => {
+                setText(spoken);
+                analyze(spoken);
+              }}
+            />
             <span className="text-xs text-slate-500 dark:text-slate-400">
               🔒 Never enter UPI PIN/OTP (auto-redacted).
             </span>
