@@ -11,6 +11,7 @@ import { ButtonToProgress, OriginAwareMenu } from "@/components/motion/MicroInte
 import AppleOtpVerify from "@/components/AppleOtpVerify";
 import { loadSavedComplaintDraft, saveComplaintDraft } from "@/lib/localDrafts";
 import { formatProfileContextLine, UserProfileData } from "@/lib/userProfile";
+import { useLang } from "@/components/LangProvider";
 
 export default function ComplaintGeneratorView({
   seededDraft,
@@ -19,6 +20,7 @@ export default function ComplaintGeneratorView({
   seededDraft?: { draft: StructuredComplaintDraft; rawInput: string } | null;
   userProfile?: UserProfileData;
 }) {
+  const { t } = useLang();
   const initial = analyzeDisputeLocally("₹2,000 deducted twice for one payment.");
   const [quickPrompt, setQuickPrompt] = useState("₹2,000 deducted twice for one payment.");
   const [draft, setDraft] = useState<StructuredComplaintDraft>(initial.complaintDraft);
@@ -128,13 +130,13 @@ export default function ComplaintGeneratorView({
     <div className="space-y-6">
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 mb-2">
-          FEATURE 3 · AI COMPLAINT GENERATOR
+          {t("gen.badge")}
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-          Formal Banking &amp; NPCI Complaint Builder
+          {t("gen.title")}
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Auto-generate a structured complaint from one sentence, edit every field, verify your evidence checklist, and export.
+          {t("gen.subtitle")}
         </p>
       </div>
 
@@ -152,7 +154,7 @@ export default function ComplaintGeneratorView({
           onClick={generateFromText}
           className="btn-3d-primary text-xs shrink-0"
         >
-          {generating ? "Generating Draft…" : "✨ Generate Structured Complaint"}
+          {generating ? t("common.loading") : t("gen.generateBtn")}
         </button>
       </div>
 

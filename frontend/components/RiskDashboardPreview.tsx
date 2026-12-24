@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { SearchExpand, TabPillGlide } from "@/components/motion/MicroInteractions";
+import { useLang } from "@/components/LangProvider";
 
 type SampleTxn = {
   id: string;
@@ -152,6 +153,7 @@ export default function RiskDashboardPreview({
 }: {
   onSendToAi: (promptText: string) => void;
 }) {
+  const { t } = useLang();
   const [filter, setFilter] = useState<"ALL" | SampleTxn["status"]>("ALL");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string>(SYNTHETIC_TRANSACTIONS[1].id);
@@ -183,13 +185,13 @@ export default function RiskDashboardPreview({
     <div className="space-y-6">
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-0.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300 mb-2">
-          FEATURE 5 · AI FINANCIAL RISK INSIGHTS (SYNTHETIC DEMO DATA)
+          {t("risk.badge")}
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-          Anomalies, Duplicate Warnings &amp; Dispute Analytics
+          {t("risk.title")}
         </h2>
         <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-          Monitor repeated payment patterns, duplicate RRN warnings, unresolved disputes, and AI-explained anomalies.
+          {t("risk.subtitle")}
         </p>
       </div>
 

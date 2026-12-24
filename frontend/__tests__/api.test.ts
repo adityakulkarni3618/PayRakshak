@@ -17,6 +17,7 @@ import {
   findBankDirectoryEntry,
   findPspChannel,
 } from "../lib/bankGrievanceDirectory";
+import { STRINGS } from "../lib/i18n";
 
 describe("Frontend API Helpers", () => {
   it("formats currency in INR correctly", () => {
@@ -125,5 +126,15 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
 
     const gpay = findPspChannel("Google Pay");
     expect(gpay?.officialHelpUrl).toContain("support.google.com");
+  });
+
+  it("provides complete EN/HI/MR/BN translations for all UI keys", () => {
+    const keys = Object.keys(STRINGS.en);
+    expect(keys.length).toBeGreaterThan(40);
+    for (const locale of ["hi", "mr", "bn"] as const) {
+      for (const k of keys) {
+        expect(STRINGS[locale][k]).toBeTruthy();
+      }
+    }
   });
 });

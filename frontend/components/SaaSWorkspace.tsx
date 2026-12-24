@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/ThemeProvider";
-import { LangToggle } from "@/components/LangProvider";
+import { LangToggle, useLang } from "@/components/LangProvider";
 import CopilotView from "@/components/CopilotView";
 import TransactionIntelView from "@/components/TransactionIntelView";
 import ComplaintGeneratorView from "@/components/ComplaintGeneratorView";
@@ -25,18 +25,19 @@ type SectionId =
   | "security-ui"
   | "profile";
 
-const NAV_ITEMS: { id: SectionId; label: string; badge?: string; icon: string }[] = [
-  { id: "copilot", label: "AI Copilot", badge: "Main", icon: "✨" },
-  { id: "overview", label: "Overview", icon: "📊" },
-  { id: "analyzer", label: "Transaction Analyzer", icon: "🔍" },
-  { id: "generator", label: "Complaint Generator", icon: "📝" },
-  { id: "assistant", label: "Resolution Assistant", icon: "💬" },
-  { id: "risk", label: "Risk Insights", icon: "🛡️" },
-  { id: "security-ui", label: "2FA & UI Craft", badge: "New", icon: "🔐" },
-  { id: "profile", label: "User Profile", icon: "👤" },
+const NAV_ITEMS: { id: SectionId; labelKey: string; badge?: string; icon: string }[] = [
+  { id: "copilot", labelKey: "ws.nav.copilot", badge: "Main", icon: "✨" },
+  { id: "overview", labelKey: "ws.nav.overview", icon: "📊" },
+  { id: "analyzer", labelKey: "ws.nav.analyzer", icon: "🔍" },
+  { id: "generator", labelKey: "ws.nav.generator", icon: "📝" },
+  { id: "assistant", labelKey: "ws.nav.assistant", icon: "💬" },
+  { id: "risk", labelKey: "ws.nav.risk", icon: "🛡️" },
+  { id: "security-ui", labelKey: "ws.nav.securityUi", badge: "New", icon: "🔐" },
+  { id: "profile", labelKey: "ws.nav.profile", icon: "👤" },
 ];
 
 export default function SaaSWorkspace() {
+  const { t } = useLang();
   const [section, setSection] = useState<SectionId>("copilot");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [copilotPrompt, setCopilotPrompt] = useState<{ text: string; key: number } | null>(null);
@@ -113,7 +114,7 @@ export default function SaaSWorkspace() {
             className={`${mobileMenu ? "block" : "hidden"} md:block px-3 py-4 space-y-1`}
           >
             <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              AI Dispute Workspace
+              {t("ws.groupAi")}
             </div>
             {NAV_ITEMS.map((item) => {
               const active = section === item.id;
@@ -133,7 +134,7 @@ export default function SaaSWorkspace() {
                 >
                   <span className="flex items-center gap-2.5">
                     <span>{item.icon}</span>
-                    <span>{item.label}</span>
+                    <span>{t(item.labelKey)}</span>
                   </span>
                   {item.badge && (
                     <span className="text-[10px] px-1.5 py-0.5 rounded bg-sky-600 text-white font-semibold">
@@ -145,28 +146,28 @@ export default function SaaSWorkspace() {
             })}
 
             <div className="pt-4 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              My Disputes &amp; Portal
+              {t("ws.groupPortal")}
             </div>
             <Link
               href="/track"
               className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
             >
               <span>🔎</span>
-              <span>Track Case Status</span>
+              <span>{t("nav.track")}</span>
             </Link>
             <Link
               href="/login"
               className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
             >
               <span>🔐</span>
-              <span>Portal Sign In</span>
+              <span>{t("ws.portalSignIn")}</span>
             </Link>
             <Link
               href="/privacy"
               className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white"
             >
               <span>⚖️</span>
-              <span>Governance &amp; Privacy</span>
+              <span>{t("ws.governance")}</span>
             </Link>
           </nav>
         </div>
@@ -182,7 +183,7 @@ export default function SaaSWorkspace() {
               Engine: {healthMode}
             </div>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-              AI recommends and explains; humans review and decide. Never executes refunds automatically.
+              {t("ws.advisoryNote")}
             </p>
           </div>
         </div>
@@ -194,7 +195,7 @@ export default function SaaSWorkspace() {
         <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#0B0F17]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate">
-              UPIResolve AI 2.0 — <span className="text-sky-600 dark:text-sky-400">Your AI-powered financial dispute companion</span>
+              UPIResolve AI 2.0 — <span className="text-sky-600 dark:text-sky-400">{t("ws.tagline")}</span>
             </div>
           </div>
 
@@ -205,7 +206,7 @@ export default function SaaSWorkspace() {
               href="/register"
               className="hidden sm:inline-flex px-3.5 py-2 text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white rounded-lg transition-colors shadow-sm"
             >
-              Open Full Portal
+              {t("ws.openPortal")}
             </Link>
           </div>
         </header>
@@ -219,20 +220,20 @@ export default function SaaSWorkspace() {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="space-y-2 max-w-2xl">
                     <span className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20">
-                      HYBRID INTELLIGENCE ARCHITECTURE
+                      {t("ws.heroBadge")}
                     </span>
                     <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                      Intelligent Financial Dispute Resolution
+                      {t("ws.heroTitle")}
                     </h1>
                     <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
-                      Combines an ML dispute classifier, deterministic ledger consistency checks, generative AI explanation, and NPCI advisory rules — keeping humans in control of every financial decision.
+                      {t("ws.heroSubtitle")}
                     </p>
                   </div>
                   <MagneticButton
                     onClick={() => setSection("copilot")}
                     className="btn-3d-primary text-xs"
                   >
-                    ⚡ Launch AI Copilot
+                    {t("ws.launchCopilot")}
                   </MagneticButton>
                 </div>
 

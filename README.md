@@ -4,7 +4,7 @@
 > *Your AI-powered financial dispute companion.*
 
 [![Backend Pytest](https://img.shields.io/badge/Backend%20Tests-24%20Cases-brightgreen)](backend/tests/)
-[![Frontend Vitest](https://img.shields.io/badge/Frontend%20Vitest-11%2F11%20Passing-brightgreen)](frontend/__tests__/)
+[![Frontend Vitest](https://img.shields.io/badge/Frontend%20Vitest-12%2F12%20Passing-brightgreen)](frontend/__tests__/)
 [![Next.js](https://img.shields.io/badge/Next.js-14.2.15-blue)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.0-009688)](https://fastapi.tiangolo.com/)
 
@@ -99,7 +99,7 @@ py -m pytest -q
 cd frontend
 npm test
 ```
-*Status:* **11 passed out of 11 tests**
+*Status:* **12 passed out of 12 tests**
 
 ---
 

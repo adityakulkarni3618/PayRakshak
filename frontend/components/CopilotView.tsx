@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { DisputeAnalysisResult } from "@/lib/disputeAnalyzer";
 import { MagneticButton, SkeletonHandoff } from "@/components/motion/MicroInteractions";
 import VoiceComplaintInput from "@/components/VoiceComplaintInput";
+import { useLang } from "@/components/LangProvider";
 import {
   clearAllLocalDrafts,
   loadCopilotHistory,
@@ -56,6 +57,7 @@ export default function CopilotView({
   onSendToGenerator: (analysis: DisputeAnalysisResult, rawText: string) => void;
   onAnalysisComplete?: (analysis: DisputeAnalysisResult) => void;
 }) {
+  const { t } = useLang();
   const [text, setText] = useState(COPILOT_PRESETS[0].text);
   const [loading, setLoading] = useState(false);
   const [scanningReceipt, setScanningReceipt] = useState(false);
@@ -179,13 +181,13 @@ export default function CopilotView({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 mb-2">
-            FEATURE 1 · AI FINANCIAL DISPUTE COPILOT
+            {t("copilot.badge")}
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-            Describe Your UPI Payment Problem in Plain English
+            {t("copilot.title")}
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-            Hybrid intelligence extracts key facts, classifies the dispute, explains why, and recommends safe next steps.
+            {t("copilot.subtitle")}
           </p>
         </div>
 
@@ -231,7 +233,7 @@ export default function CopilotView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-3">
             <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-sky-500 transition-colors">
-              <span>{scanningReceipt ? "Scanning screenshot…" : "📷 Scan UPI Screenshot"}</span>
+              <span>{scanningReceipt ? t("copilot.scanning") : t("copilot.scanScreenshot")}</span>
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp"
@@ -252,7 +254,7 @@ export default function CopilotView({
               }}
             />
             <span className="text-xs text-slate-500 dark:text-slate-400">
-              🔒 Never enter UPI PIN/OTP (auto-redacted).
+              {t("copilot.securityHint")}
             </span>
           </div>
           <MagneticButton
@@ -264,10 +266,10 @@ export default function CopilotView({
             {loading ? (
               <>
                 <span className="h-4 w-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                Analyzing with AI Copilot…
+                {t("copilot.runningBtn")}
               </>
             ) : (
-              <>⚡ Run AI Copilot Analysis</>
+              <>{t("copilot.runBtn")}</>
             )}
           </MagneticButton>
         </div>
@@ -343,7 +345,7 @@ export default function CopilotView({
           <div className="card-3d overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                Structured AI Copilot Assessment
+                {t("copilot.resultHeading")}
               </h3>
               <div className="flex items-center gap-2">
                 <span className={`px-2.5 py-0.5 rounded border text-[11px] font-bold ${priorityBadge(result.complaintPriority)}`}>
@@ -381,7 +383,7 @@ export default function CopilotView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <div className="card-3d p-5 space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
-                Why AI Classified It This Way (Explainability)
+                {t("copilot.whyHeading")}
               </div>
               <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                 {result.classificationReasoning}
@@ -415,7 +417,7 @@ export default function CopilotView({
             <div className="card-3d p-5 flex flex-col justify-between space-y-4">
               <div className="space-y-3">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                  Recommended Next Steps (NPCI / RBI Advisory)
+                  {t("copilot.stepsHeading")}
                 </div>
                 <ol className="space-y-2 text-xs sm:text-sm text-slate-700 dark:text-slate-300">
                   {result.nextSteps.map((s, idx) => (
@@ -438,14 +440,14 @@ export default function CopilotView({
                     href={`/disputes/new?cat=${encodeURIComponent(result.categoryCode)}&desc=${encodeURIComponent(text.slice(0, 1000))}${result.extracted.amount ? `&claimed=${encodeURIComponent(result.extracted.amount)}` : ""}`}
                     className="btn-3d-secondary text-xs flex-1 sm:flex-none"
                   >
-                    File Official Case
+                    {t("copilot.fileCase")}
                   </Link>
                   <button
                     type="button"
                     onClick={() => onSendToGenerator(result, text)}
                     className="btn-3d-primary text-xs flex-1 sm:flex-none"
                   >
-                    Open in Complaint Generator ➔
+                    {t("copilot.openGen")}
                   </button>
                 </div>
               </div>

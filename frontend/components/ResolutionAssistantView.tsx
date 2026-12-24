@@ -5,6 +5,7 @@ import { LiquidHeart } from "@/components/motion/MicroInteractions";
 import TatTimelineCalculator from "@/components/TatTimelineCalculator";
 import BankDirectoryCard from "@/components/BankDirectoryCard";
 import type { UserProfileData } from "@/lib/userProfile";
+import { useLang } from "@/components/LangProvider";
 
 type ChatTurn = {
   id: string;
@@ -29,6 +30,7 @@ export default function ResolutionAssistantView({
 }: {
   userProfile?: UserProfileData;
 }) {
+  const { t } = useLang();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([
@@ -94,13 +96,13 @@ export default function ResolutionAssistantView({
     <div className="space-y-6">
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 mb-2">
-          FEATURE 4 · AI RESOLUTION ASSISTANT
+          {t("assist.badge")}
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-          Conversational UPI Resolution Guide
+          {t("assist.title")}
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Ask anything about failed transfers, double debits, or complaint rules — distinguishing General NPCI/RBI Guidelines from Bank-Specific Policies.
+          {t("assist.subtitle")}
         </p>
       </div>
 
@@ -180,7 +182,7 @@ export default function ResolutionAssistantView({
           placeholder="Ask a question about UPI disputes, timelines, or evidence…"
         />
         <button type="submit" disabled={busy || question.trim().length < 3} className="btn-3d-primary text-xs shrink-0">
-          {busy ? "Thinking…" : "Ask Resolution Assistant"}
+          {busy ? t("common.loading") : t("assist.askBtn")}
         </button>
       </form>
 
