@@ -4,22 +4,39 @@ import { useState } from "react";
 import { API, api, fmtDate, money } from "@/lib/api";
 import Shell from "@/components/Shell";
 import { Badge, Empty, Notice, Pager, Skeleton, useLoad } from "@/components/ui";
+import { exportNormalizedCsv, parseTransactionCsv } from "@/lib/consistencyRules";
 
 function Importer({ done }: { done: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [prev, setPrev] = useState<any>(null);
+  const [normalizedNote, setNormalizedNote] = useState("");
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
-  const form = () => { const f = new FormData(); f.append("file", file!); return f; };
-  async function preview() { setMsg(null); try { setPrev(await api("/api/v1/transactions/import/preview", { form: form() })); } catch (e: any) { setMsg({ kind: "error", text: e.message }); } }
+
+  const buildForm = async () => {
+    const f = new FormData();
+    const rawText = await file!.text();
+    const parsed = parseTransactionCsv(rawText);
+    if (parsed.detectedFormat === "INDIAN_BANK_STATEMENT" && parsed.items.length > 0) {
+      const normalizedBlob = new Blob([exportNormalizedCsv(parsed.items)], { type: "text/csv" });
+      f.append("file", normalizedBlob, "normalized_bank_statement.csv");
+      setNormalizedNote(`Auto-converted ${parsed.items.length} Indian bank narration rows into PayRakshak format.`);
+    } else {
+      setNormalizedNote("");
+      f.append("file", file!);
+    }
+    return f;
+  };
+  async function preview() { setMsg(null); try { setPrev(await api("/api/v1/transactions/import/preview", { form: await buildForm() })); } catch (e: any) { setMsg({ kind: "error", text: e.message }); } }
   async function run() {
-    try { const r = await api("/api/v1/transactions/import", { form: form() }); setMsg({ kind: "ok", text: `Imported ${r.imported}, skipped ${r.duplicates_skipped} duplicates, ${r.invalid_rows} invalid rows. ${r.note}` }); setPrev(null); done(); }
+    try { const r = await api("/api/v1/transactions/import", { form: await buildForm() }); setMsg({ kind: "ok", text: `Imported ${r.imported}, skipped ${r.duplicates_skipped} duplicates, ${r.invalid_rows} invalid rows. ${r.note}` }); setPrev(null); done(); }
     catch (e: any) { setMsg({ kind: "error", text: e.message }); }
   }
   return (
-    <details className="card"><summary className="cursor-pointer font-medium">Import transactions from CSV</summary>
+    <details className="card"><summary className="cursor-pointer font-medium">Import transactions from CSV (Supports Standard &amp; Indian Bank Statements)</summary>
       <div className="mt-3 space-y-3 text-sm">
-        <p>Columns: external_ref, occurred_at (ISO-8601), amount, direction, status, counterparty. Optional: merchant_ref, reversal_status. <a className="underline" href={`${API}/api/v1/transactions/import/template`}>Download template</a></p>
-        <input type="file" accept=".csv" aria-label="CSV file" onChange={(e) => { setFile(e.target.files?.[0] || null); setPrev(null); }} />
+        <p>Supports PayRakshak CSV or Indian bank CSVs (Date, Narration/Particulars, Withdrawal/Deposit). <a className="underline" href={`${API}/api/v1/transactions/import/template`}>Download template</a></p>
+        <input type="file" accept=".csv" aria-label="CSV file" onChange={(e) => { setFile(e.target.files?.[0] || null); setPrev(null); setNormalizedNote(""); }} />
+        {normalizedNote && <p className="text-xs text-sky-700 dark:text-sky-300">{normalizedNote}</p>}
         <div className="flex gap-2"><button className="btn-ghost" disabled={!file} onClick={preview}>Preview</button><button className="btn-primary" disabled={!file || !prev || prev.valid_rows === 0} onClick={run}>Import {prev?.valid_rows ?? ""} valid rows</button></div>
         {msg && <Notice kind={msg.kind}>{msg.text}</Notice>}
         {prev && <div><p>{prev.valid_rows} valid, {prev.invalid_rows} invalid, {prev.already_imported} already imported.</p>

@@ -24,6 +24,13 @@ export type ConsistencyFinding = {
   nextStep: string;
 };
 
+export type RecurringAutopayMatch = {
+  counterparty: string;
+  amount: number;
+  occurrences: number;
+  dates: string[];
+};
+
 export const SAMPLE_STATEMENT_CSV = `external_ref,occurred_at,amount,direction,status,counterparty,reversal_status
 RRN635492018841,2026-12-20T14:22:00+05:30,5000.00,SENT,FAILED,friend.gpay@okaxis,PENDING
 RRN635492017731,2026-12-20T11:05:00+05:30,2000.00,SENT,SUCCESS,metromart@hdfcbank,NONE
@@ -31,13 +38,93 @@ RRN635492017731,2026-12-20T11:06:00+05:30,2000.00,SENT,SUCCESS,metromart@hdfcban
 RRN635492019902,2026-12-20T02:18:00+05:30,14500.00,SENT,SUCCESS,kyc.refund99@ybl,NONE
 RRN635492016610,2026-12-19T19:40:00+05:30,3200.00,SENT,REVERSED,quickride@axisbank,NONE`;
 
+export const SAMPLE_INDIAN_BANK_CSV = `Txn Date,Narration,Chq./Ref.No.,Withdrawal Amt (INR),Deposit Amt (INR)
+20/11/2026,"UPI/DR/632419801122/OTTPLAY@OKICICI/Monthly Autopay",632419801122,"499.00",
+20/12/2026,"UPI/DR/635419801999/OTTPLAY@OKICICI/Monthly Autopay",635419801999,"499.00",
+21/12/2026,"UPI/DR/635492018841/FRIEND.GPAY@OKAXIS/UPI Transfer",635492018841,"5,000.00",
+22/12/2026,"UPI/DR/635492017731/METROMART@HDFCBANK/POS Order",635492017731,"2,000.00",
+22/12/2026,"UPI/DR/635492017731/METROMART@HDFCBANK/POS Order",635492017731,"2,000.00",`;
+
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === "," && !inQuotes) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function normalizeDate(raw?: string): string {
+  if (!raw || !raw.trim()) return new Date().toISOString();
+  const s = raw.trim();
+  // Match DD/MM/YYYY or DD-MM-YYYY
+  const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:\s+(\d{1,2}:\d{2}(?::\d{2})?))?$/);
+  if (dmy) {
+    const dd = dmy[1].padStart(2, "0");
+    const mm = dmy[2].padStart(2, "0");
+    const yyyy = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+    const time = dmy[4] || "12:00:00";
+    const fullTime = time.length === 5 ? `${time}:00` : time;
+    return `${yyyy}-${mm}-${dd}T${fullTime}+05:30`;
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : new Date().toISOString();
+}
+
+function parseAmount(raw?: string): number {
+  if (!raw) return NaN;
+  const cleaned = raw.replace(/[₹,\sINR]/gi, "").trim();
+  if (!cleaned) return NaN;
+  return Number(cleaned);
+}
+
+function extractUpiNarrationDetails(narration: string): { ref?: string; counterparty?: string } {
+  const out: { ref?: string; counterparty?: string } = {};
+  const vpa = narration.match(/([a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32})/);
+  if (vpa) out.counterparty = vpa[1].toLowerCase();
+
+  const slashParts = narration.split("/").map((p) => p.trim()).filter(Boolean);
+  if (slashParts.length >= 4 && /^UPI$/i.test(slashParts[0])) {
+    const maybeRef = slashParts.find((p) => /^\d{10,16}$/.test(p));
+    if (maybeRef) out.ref = maybeRef;
+    if (!out.counterparty) {
+      const candidate = slashParts.find(
+        (p) => !/^(UPI|DR|CR|REV|IMPS|NEFT)$/i.test(p) && !/^\d+$/.test(p) && p.length >= 3
+      );
+      if (candidate) out.counterparty = candidate;
+    }
+  }
+
+  if (!out.ref) {
+    const rrn = narration.match(/\b(\d{12})\b/);
+    if (rrn) out.ref = rrn[1];
+  }
+  return out;
+}
+
 /**
- * Parse a user-supplied CSV bank/UPI statement.
+ * Parse either PayRakshak's standard CSV OR real Indian bank CSV exports (SBI, HDFC, ICICI, Axis, PSP).
  * Rows imported from CSV are always tagged USER_IMPORTED (never PROVIDER_VERIFIED).
  */
 export function parseTransactionCsv(csvText: string): {
   items: LedgerTxn[];
   errors: string[];
+  detectedFormat: "STANDARD_CSV" | "INDIAN_BANK_STATEMENT";
 } {
   const lines = csvText
     .split(/\r?\n/)
@@ -48,68 +135,157 @@ export function parseTransactionCsv(csvText: string): {
     return {
       items: [],
       errors: ["CSV must contain a header row and at least one transaction row."],
+      detectedFormat: "STANDARD_CSV",
     };
   }
 
-  const headers = lines[0].split(",").map((h) => h.trim().toLowerCase());
-  const idx = (name: string) => headers.indexOf(name);
+  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const findCol = (aliases: string[]) =>
+    headers.findIndex((h) => aliases.some((a) => h === a || h.includes(a)));
 
-  const iRef = idx("external_ref");
-  const iDate = idx("occurred_at");
-  const iAmt = idx("amount");
-  const iDir = idx("direction");
-  const iStatus = idx("status");
-  const iCp = idx("counterparty");
-  const iRev = idx("reversal_status");
+  const iRef = findCol(["external_ref", "ref.no", "ref no", "rrn", "utr", "txn id", "reference"]);
+  const iDate = findCol(["occurred_at", "txn date", "transaction date", "value dt", "date"]);
+  const iAmt = findCol(["amount", "txn amt"]);
+  const iDebit = findCol(["withdrawal", "debit", "dr amt", "paid"]);
+  const iCredit = findCol(["deposit", "credit", "cr amt", "received"]);
+  const iDir = findCol(["direction", "type", "dr/cr"]);
+  const iStatus = findCol(["status", "state"]);
+  const iCp = findCol(["counterparty", "narration", "particulars", "description", "merchant", "remark", "to"]);
+  const iRev = findCol(["reversal_status", "reversal"]);
 
-  if (iAmt === -1 || iStatus === -1 || iCp === -1) {
+  const isIndianBankFormat = iAmt === -1 && (iDebit !== -1 || iCredit !== -1);
+
+  if ((iAmt === -1 && iDebit === -1 && iCredit === -1) || iCp === -1) {
     return {
       items: [],
       errors: [
-        "Missing required columns. Expected at least: amount, status, counterparty (optional: external_ref, occurred_at, direction, reversal_status).",
+        "Missing required columns. Expected PayRakshak CSV (amount, status, counterparty) or Indian bank columns (Date, Narration/Particulars, Withdrawal/Debit).",
       ],
+      detectedFormat: "STANDARD_CSV",
     };
   }
 
   const items: LedgerTxn[] = [];
   const errors: string[] = [];
 
-  for (let r = 1; r < lines.length && items.length < 200; r++) {
-    const cols = lines[r].split(",").map((c) => c.trim());
-    const amt = Number(cols[iAmt]);
+  for (let r = 1; r < lines.length && items.length < 300; r++) {
+    const cols = splitCsvLine(lines[r]);
+    let amt = iAmt >= 0 ? parseAmount(cols[iAmt]) : NaN;
+    let inferredDir: LedgerTxn["direction"] = "SENT";
+
     if (!Number.isFinite(amt) || amt <= 0) {
-      errors.push(`Row ${r + 1}: invalid positive amount "${cols[iAmt] || ""}"`);
+      const dr = iDebit >= 0 ? parseAmount(cols[iDebit]) : NaN;
+      const cr = iCredit >= 0 ? parseAmount(cols[iCredit]) : NaN;
+      if (Number.isFinite(dr) && dr > 0) {
+        amt = dr;
+        inferredDir = "SENT";
+      } else if (Number.isFinite(cr) && cr > 0) {
+        amt = cr;
+        inferredDir = "RECEIVED";
+      }
+    }
+
+    if (!Number.isFinite(amt) || amt <= 0) {
+      errors.push(`Row ${r + 1}: invalid positive amount`);
       continue;
     }
-    const rawStatus = (cols[iStatus] || "PENDING").toUpperCase();
+
+    const rawCp = cols[iCp] || "Unknown Counterparty";
+    const narrationInfo = extractUpiNarrationDetails(rawCp);
+
+    const rawDir = iDir >= 0 ? (cols[iDir] || "").toUpperCase() : "";
+    const direction: LedgerTxn["direction"] =
+      rawDir === "RECEIVED" || rawDir === "CR" || rawDir === "CREDIT"
+        ? "RECEIVED"
+        : rawDir === "SENT" || rawDir === "DR" || rawDir === "DEBIT"
+        ? "SENT"
+        : /\bUPI\/CR\b/i.test(rawCp)
+        ? "RECEIVED"
+        : inferredDir;
+
+    const rawStatus = iStatus >= 0 ? (cols[iStatus] || "SUCCESS").toUpperCase() : "SUCCESS";
     const status: LedgerTxn["status"] =
-      rawStatus === "SUCCESS" || rawStatus === "FAILED" || rawStatus === "REVERSED"
+      rawStatus === "FAILED" || rawStatus === "PENDING" || rawStatus === "REVERSED"
         ? rawStatus
-        : "PENDING";
+        : /REV|REVERSAL/i.test(rawCp)
+        ? "REVERSED"
+        : "SUCCESS";
 
-    const rawDir = (iDir >= 0 ? cols[iDir] : "SENT").toUpperCase();
-    const direction: LedgerTxn["direction"] = rawDir === "RECEIVED" ? "RECEIVED" : "SENT";
-
-    const rawRev = (iRev >= 0 ? cols[iRev] : "UNKNOWN").toUpperCase();
+    const rawRev = iRev >= 0 ? (cols[iRev] || "UNKNOWN").toUpperCase() : "UNKNOWN";
     const reversalStatus: LedgerTxn["reversalStatus"] =
       rawRev === "NONE" || rawRev === "PENDING" || rawRev === "COMPLETED"
         ? rawRev
         : "UNKNOWN";
 
+    const rawRef = iRef >= 0 ? (cols[iRef] || "").replace(/[^A-Za-z0-9_-]/g, "") : "";
+    const externalRef = rawRef.length >= 4 ? rawRef.slice(0, 40) : narrationInfo.ref || "";
+    const counterparty = (narrationInfo.counterparty || rawCp).slice(0, 120);
+
     items.push({
       id: `ROW-${r}`,
-      externalRef: iRef >= 0 ? cols[iRef] || "" : "",
-      occurredAt: iDate >= 0 && cols[iDate] ? cols[iDate] : new Date().toISOString(),
+      externalRef,
+      occurredAt: normalizeDate(iDate >= 0 ? cols[iDate] : undefined),
       amount: amt,
       direction,
       status,
-      counterparty: cols[iCp] || "Unknown Counterparty",
+      counterparty,
       reversalStatus,
       dataSource: "USER_IMPORTED",
     });
   }
 
-  return { items, errors };
+  return {
+    items,
+    errors,
+    detectedFormat: isIndianBankFormat ? "INDIAN_BANK_STATEMENT" : "STANDARD_CSV",
+  };
+}
+
+/**
+ * Exports parsed rows in PayRakshak backend's canonical CSV schema for `/transactions` import.
+ */
+export function exportNormalizedCsv(items: LedgerTxn[]): string {
+  const header = "external_ref,occurred_at,amount,direction,status,counterparty,merchant_ref,reversal_status";
+  const rows = items.map((t) => {
+    const safeCp = t.counterparty.replace(/,/g, " ");
+    const safeRef = t.externalRef || `ROW_${t.id.replace(/[^A-Za-z0-9]/g, "")}`;
+    return `${safeRef},${t.occurredAt},${t.amount.toFixed(2)},${t.direction},${t.status},${safeCp},,${t.reversalStatus}`;
+  });
+  return [header, ...rows].join("\n");
+}
+
+/**
+ * Detect recurring / UPI AutoPay debit patterns (same counterparty & amount spaced >= 24 hours apart).
+ */
+export function detectRecurringAutopayPatterns(allTxns: LedgerTxn[]): RecurringAutopayMatch[] {
+  const groups = new Map<string, LedgerTxn[]>();
+  for (const t of allTxns) {
+    if (t.direction !== "SENT") continue;
+    const key = `${t.counterparty.trim().toLowerCase()}|${t.amount.toFixed(2)}`;
+    const arr = groups.get(key) || [];
+    arr.push(t);
+    groups.set(key, arr);
+  }
+
+  const matches: RecurringAutopayMatch[] = [];
+  for (const [, list] of groups) {
+    if (list.length < 2) continue;
+    const times = list
+      .map((t) => Date.parse(t.occurredAt))
+      .filter((ts) => Number.isFinite(ts))
+      .sort((a, b) => a - b);
+    if (times.length < 2) continue;
+    const spanHours = (times[times.length - 1] - times[0]) / (1000 * 60 * 60);
+    if (spanHours >= 24) {
+      matches.push({
+        counterparty: list[0].counterparty,
+        amount: list[0].amount,
+        occurrences: list.length,
+        dates: list.map((t) => t.occurredAt.slice(0, 10)),
+      });
+    }
+  }
+  return matches;
 }
 
 /**
@@ -160,6 +336,28 @@ export function runDeterministicConsistencyChecks(
       fields: ["amount", "counterparty", "occurred_at"],
       sourceIds: [target.id, ...similar.map((t) => t.id)],
       nextStep: "Compare both UPI RRN numbers and confirm with the user whether two separate payments were intended.",
+    });
+  }
+
+  // R016: Recurring / UPI AutoPay Mandate pattern (spaced >= 24h apart)
+  const recurring = others.filter((t) => {
+    if (t.direction !== "SENT" || target.direction !== "SENT") return false;
+    if (t.amount !== target.amount || t.counterparty.toLowerCase() !== target.counterparty.toLowerCase()) {
+      return false;
+    }
+    const ts = Date.parse(t.occurredAt);
+    if (!Number.isFinite(targetTs) || !Number.isFinite(ts)) return false;
+    return Math.abs(ts - targetTs) >= 24 * 60 * 60 * 1000;
+  });
+  if (recurring.length > 0) {
+    out.push({
+      ruleId: "R016_RECURRING_AUTOPAY_PATTERN",
+      severity: "INFO",
+      kind: "POSSIBLE_ANOMALY",
+      explanation: `${recurring.length} recurring debit(s) of ₹${target.amount.toLocaleString("en-IN")} to ${target.counterparty} detected across multiple days — possible active UPI AutoPay mandate.`,
+      fields: ["amount", "counterparty", "occurred_at"],
+      sourceIds: [target.id, ...recurring.map((t) => t.id)],
+      nextStep: "Check UPI AutoPay / Mandates inside Google Pay, PhonePe, Paytm, or BHIM and pause or revoke if unintended.",
     });
   }
 
@@ -227,7 +425,7 @@ export function runDeterministicConsistencyChecks(
   // R015: Unusual late-night high-value pattern (possible anomaly, never fraud confirmation)
   if (Number.isFinite(targetTs)) {
     const hr = new Date(targetTs).getHours();
-    if ((hr >= 0 && hr < 5) && target.amount >= 5000) {
+    if (hr >= 0 && hr < 5 && target.amount >= 5000) {
       out.push({
         ruleId: "R015_OFF_HOURS_HIGH_VALUE",
         severity: "MEDIUM",
