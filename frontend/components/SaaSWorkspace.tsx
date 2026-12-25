@@ -10,6 +10,7 @@ import ComplaintGeneratorView from "@/components/ComplaintGeneratorView";
 import ResolutionAssistantView from "@/components/ResolutionAssistantView";
 import RiskDashboardPreview from "@/components/RiskDashboardPreview";
 import SecurityUiShowcase from "@/components/SecurityUiShowcase";
+import ScamShieldView from "@/components/ScamShieldView";
 import ProfileView from "@/components/ProfileView";
 import { MagneticButton, VelocityTilt } from "@/components/motion/MicroInteractions";
 import type { DisputeAnalysisResult, StructuredComplaintDraft } from "@/lib/disputeAnalyzer";
@@ -22,17 +23,19 @@ type SectionId =
   | "generator"
   | "assistant"
   | "risk"
+  | "scam"
   | "security-ui"
   | "profile";
 
 const NAV_ITEMS: { id: SectionId; labelKey: string; badge?: string; icon: string }[] = [
   { id: "copilot", labelKey: "ws.nav.copilot", badge: "Main", icon: "✨" },
   { id: "overview", labelKey: "ws.nav.overview", icon: "📊" },
+  { id: "scam", labelKey: "ws.nav.scam", badge: "New", icon: "🚨" },
   { id: "analyzer", labelKey: "ws.nav.analyzer", icon: "🔍" },
   { id: "generator", labelKey: "ws.nav.generator", icon: "📝" },
   { id: "assistant", labelKey: "ws.nav.assistant", icon: "💬" },
   { id: "risk", labelKey: "ws.nav.risk", icon: "🛡️" },
-  { id: "security-ui", labelKey: "ws.nav.securityUi", badge: "New", icon: "🔐" },
+  { id: "security-ui", labelKey: "ws.nav.securityUi", icon: "🔐" },
   { id: "profile", labelKey: "ws.nav.profile", icon: "👤" },
 ];
 
@@ -337,6 +340,8 @@ export default function SaaSWorkspace() {
           {section === "assistant" && <ResolutionAssistantView userProfile={userProfile} />}
 
           {section === "risk" && <RiskDashboardPreview onSendToAi={openInCopilot} />}
+
+          {section === "scam" && <ScamShieldView />}
 
           {section === "security-ui" && <SecurityUiShowcase />}
 
