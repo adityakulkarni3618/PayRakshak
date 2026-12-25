@@ -20,6 +20,7 @@ import {
 } from "../lib/scamShield";
 import { calculateNpciTimeline } from "../lib/tatCalculator";
 import { checkApiRateLimit } from "../lib/apiRateLimit";
+import { parseJsonResponse } from "../lib/serverAi";
 import {
   DEFAULT_PROFILE,
   formatProfileContextLine,
@@ -205,5 +206,11 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
     expect(mrScam.executionMode).toBe("ADVISORY_ONLY");
     expect(hiScam.verdictTitle).not.toBe(baseScam.verdictTitle);
     expect(mrScam.verdictTitle).not.toBe(baseScam.verdictTitle);
+  });
+
+  it("parses plain and markdown-fenced JSON responses safely", () => {
+    expect(parseJsonResponse('{"ok":true,"n":1}')).toEqual({ ok: true, n: 1 });
+    expect(parseJsonResponse('```json\n{"category":"FAILED"}\n```')).toEqual({ category: "FAILED" });
+    expect(parseJsonResponse("not json")).toBeNull();
   });
 });
