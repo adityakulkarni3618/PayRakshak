@@ -6,17 +6,18 @@ import { api } from "@/lib/api";
 import { UserCtx, User } from "@/lib/auth";
 import { Skeleton } from "./ui";
 import { ThemeToggle } from "./ThemeProvider";
-import { LangToggle } from "./LangProvider";
+import { LangToggle, useLang } from "./LangProvider";
 
 
 const NAV: Record<string, [string, string][]
 > = {
-  CUSTOMER: [["/dashboard", "Dashboard"], ["/transactions", "Transactions"], ["/disputes", "My cases"], ["/track", "Track case"]],
-  SUPPORT_AGENT: [["/support", "Case queue"]],
-  ADMIN: [["/support", "Case queue"], ["/admin", "Admin"]],
+  CUSTOMER: [["/dashboard", "nav.dashboard"], ["/transactions", "nav.transactions"], ["/disputes", "nav.disputes"], ["/track", "nav.track"], ["/profile", "nav.profile"]],
+  SUPPORT_AGENT: [["/support", "nav.supportQueue"], ["/profile", "nav.profile"]],
+  ADMIN: [["/support", "nav.supportQueue"], ["/admin", "nav.admin"], ["/profile", "nav.profile"]],
 };
 
 export default function Shell({ children, roles }: { children: React.ReactNode; roles?: string[] }) {
+  const { t } = useLang();
   const [user, setUser] = useState<User | null>(null);
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -99,7 +100,7 @@ export default function Shell({ children, roles }: { children: React.ReactNode; 
                     }`}
                   >
                     <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-sky-600 dark:bg-[#00F0FF]" : "bg-slate-400 dark:bg-slate-600"}`} />
-                    {label}
+                    {t(label)}
                   </Link>
                 );
               })}
@@ -108,7 +109,7 @@ export default function Shell({ children, roles }: { children: React.ReactNode; 
                 className="flex items-center gap-3 rounded-lg px-3.5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-slate-900 dark:hover:text-white transition-all"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-slate-400 dark:bg-slate-600" />
-                Privacy & limits
+                {t("nav.privacy")}
               </Link>
             </nav>
           </div>
@@ -121,7 +122,7 @@ export default function Shell({ children, roles }: { children: React.ReactNode; 
                 {user.role.replace("_", " ")}
               </span>
               <button onClick={logout} className="text-sky-600 dark:text-[#00F0FF] hover:underline font-medium">
-                Sign out
+                {t("nav.signOut")}
               </button>
             </div>
           </div>

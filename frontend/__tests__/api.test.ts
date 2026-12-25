@@ -1,11 +1,35 @@
 import { describe, it, expect } from "vitest";
 import { fmtDate, money, pretty } from "../lib/api";
-import { analyzeDisputeLocally, redactSensitiveTokens } from "../lib/disputeAnalyzer";
 import {
+  analyzeDisputeLocally,
+  localizeDisputeResult,
+  redactSensitiveTokens,
+} from "../lib/disputeAnalyzer";
+import {
+  detectRecurringAutopayPatterns,
+  exportNormalizedCsv,
   parseTransactionCsv,
   runDeterministicConsistencyChecks,
+  SAMPLE_INDIAN_BANK_CSV,
   SAMPLE_STATEMENT_CSV,
 } from "../lib/consistencyRules";
+import {
+  analyzeScamRiskLocally,
+  localizeScamResult,
+  parseUpiDeepLink,
+} from "../lib/scamShield";
+import { calculateNpciTimeline } from "../lib/tatCalculator";
+import { checkApiRateLimit } from "../lib/apiRateLimit";
+import {
+  DEFAULT_PROFILE,
+  formatProfileContextLine,
+  isValidUpiVpa,
+} from "../lib/userProfile";
+import {
+  findBankDirectoryEntry,
+  findPspChannel,
+} from "../lib/bankGrievanceDirectory";
+import { STRINGS } from "../lib/i18n";
 
 describe("Frontend API Helpers", () => {
   it("formats currency in INR correctly", () => {
@@ -64,5 +88,122 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
 
     const revFindings = runDeterministicConsistencyChecks(parsed.items[4], parsed.items);
     expect(revFindings.map((f) => f.ruleId)).toContain("R010_STATUS_REVERSAL_CONFLICT");
+  });
+
+  it("computes NPCI T+1 / T+5 / T+30 turnaround milestones accurately", () => {
+    const now = new Date("2026-12-22T12:00:00Z");
+    const recent = calculateNpciTimeline("2026-12-20T10:00:00Z", "FAILED_TRANSACTION", now);
+    expect(recent.autoReversalOverdue).toBe(true);
+    expect(recent.overdueDaysBeyondT1).toBe(1);
+    expect(recent.estimatedCompensationInr).toBe(100);
+    expect(recent.ombudsmanEligible).toBe(false);
+    expect(recent.milestones).toHaveLength(4);
+
+    const old = calculateNpciTimeline("2026-11-10T10:00:00Z", "FAILED_TRANSACTION", now);
+    expect(old.ombudsmanEligible).toBe(true);
+  });
+
+  it("enforces per-IP sliding-window API rate limits cleanly", () => {
+    const ip = `test-${Date.now()}`;
+    expect(checkApiRateLimit(ip, "unit", 2, 60_000).allowed).toBe(true);
+    expect(checkApiRateLimit(ip, "unit", 2, 60_000).allowed).toBe(true);
+    const blocked = checkApiRateLimit(ip, "unit", 2, 60_000);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+  });
+
+  it("validates UPI VPAs and formats safe profile signatures", () => {
+    expect(isValidUpiVpa("aditya@okicici")).toBe(true);
+    expect(isValidUpiVpa("invalid-vpa")).toBe(false);
+    expect(isValidUpiVpa("")).toBe(true);
+
+    const line = formatProfileContextLine({
+      ...DEFAULT_PROFILE,
+      fullName: "Aditya K",
+      upiVpa: "aditya@okicici",
+      primaryBank: "HDFC Bank",
+      preferredPsp: "Google Pay",
+      phoneLast4: "4321",
+    });
+    expect(line).toContain("Aditya K");
+    expect(line).toContain("aditya@okicici");
+    expect(line).toContain("HDFC Bank");
+    expect(line).toContain("••••••4321");
+  });
+
+  it("looks up official bank and PSP grievance channels reliably", () => {
+    const hdfc = findBankDirectoryEntry("HDFC Bank");
+    expect(hdfc?.officialDomain).toBe("hdfcbank.com");
+    const sbi = findBankDirectoryEntry("SBI");
+    expect(sbi?.id).toBe("sbi");
+    expect(findBankDirectoryEntry("")).toBeNull();
+
+    const gpay = findPspChannel("Google Pay");
+    expect(gpay?.officialHelpUrl).toContain("support.google.com");
+  });
+
+  it("provides complete EN/HI/MR/BN translations for all UI keys", () => {
+    const keys = Object.keys(STRINGS.en);
+    expect(keys.length).toBeGreaterThan(40);
+    for (const locale of ["hi", "mr", "bn"] as const) {
+      for (const k of keys) {
+        expect(STRINGS[locale][k]).toBeTruthy();
+      }
+    }
+  });
+
+  it("normalizes Indian bank CSV narrations and detects recurring UPI AutoPay mandates", () => {
+    const parsed = parseTransactionCsv(SAMPLE_INDIAN_BANK_CSV);
+    expect(parsed.detectedFormat).toBe("INDIAN_BANK_STATEMENT");
+    expect(parsed.items.length).toBe(5);
+    expect(parsed.items[0].counterparty).toBe("ottplay@okicici");
+    expect(parsed.items[0].externalRef).toBe("632419801122");
+    expect(parsed.items.every((t) => t.dataSource === "USER_IMPORTED")).toBe(true);
+
+    const autopay = detectRecurringAutopayPatterns(parsed.items);
+    expect(autopay.length).toBe(1);
+    expect(autopay[0].amount).toBe(499);
+
+    const r16 = runDeterministicConsistencyChecks(parsed.items[0], parsed.items);
+    expect(r16.map((f) => f.ruleId)).toContain("R016_RECURRING_AUTOPAY_PATTERN");
+
+    const normalized = exportNormalizedCsv(parsed.items);
+    expect(normalized).toContain("external_ref,occurred_at,amount,direction,status,counterparty");
+  });
+
+  it("flags PIN-to-receive UPI scams and decodes upi://pay QR links safely", () => {
+    const highRisk = analyzeScamRiskLocally(
+      "Enter your UPI PIN to receive ₹4,500 cashback from refund.kyc@ybl via bit.ly/claim and AnyDesk"
+    );
+    expect(highRisk.riskLevel).toBe("HIGH");
+    expect(highRisk.executionMode).toBe("ADVISORY_ONLY");
+    expect(highRisk.signals.map((s) => s.code)).toContain("SCAM_PIN_TO_RECEIVE");
+    expect(highRisk.signals.map((s) => s.code)).toContain("SCAM_REMOTE_ACCESS_APP");
+
+    const qr = parseUpiDeepLink("upi://pay?pa=store@okaxis&pn=Store&am=1250&tn=Bill1");
+    expect(qr?.pa).toBe("store@okaxis");
+    expect(qr?.am).toBe("1250");
+  });
+
+  it("localizes dispute and scam outputs into Hindi and Marathi while keeping ADVISORY_ONLY", () => {
+    const baseDispute = analyzeDisputeLocally("I transferred ₹5,000 through UPI, amount debited but receiver not credited");
+    const hiDispute = localizeDisputeResult(baseDispute, "hi");
+    const mrDispute = localizeDisputeResult(baseDispute, "mr");
+
+    expect(hiDispute.executionMode).toBe("ADVISORY_ONLY");
+    expect(mrDispute.executionMode).toBe("ADVISORY_ONLY");
+    expect(hiDispute.complaintCategory).not.toBe(baseDispute.complaintCategory);
+    expect(mrDispute.complaintCategory).not.toBe(baseDispute.complaintCategory);
+    expect(hiDispute.nextSteps.length).toBeGreaterThan(0);
+    expect(mrDispute.nextSteps.length).toBeGreaterThan(0);
+
+    const baseScam = analyzeScamRiskLocally("Enter UPI PIN to receive ₹2,000 refund");
+    const hiScam = localizeScamResult(baseScam, "hi");
+    const mrScam = localizeScamResult(baseScam, "mr");
+
+    expect(hiScam.executionMode).toBe("ADVISORY_ONLY");
+    expect(mrScam.executionMode).toBe("ADVISORY_ONLY");
+    expect(hiScam.verdictTitle).not.toBe(baseScam.verdictTitle);
+    expect(mrScam.verdictTitle).not.toBe(baseScam.verdictTitle);
   });
 });

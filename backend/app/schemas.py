@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 from typing import Literal
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -65,3 +66,41 @@ class AnalyzeTxnIn(BaseModel):
 
 class RoleIn(BaseModel):
     role: Literal["CUSTOMER", "SUPPORT_AGENT", "ADMIN"]
+
+
+VPA_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}@[a-zA-Z0-9]{2,32}$")
+
+
+class ProfileUpdateIn(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=120)
+    upi_vpa: str | None = Field(default=None, max_length=100)
+    primary_bank: str | None = Field(default=None, max_length=80)
+    preferred_psp: str | None = Field(default=None, max_length=40)
+    preferred_language: Literal["en", "hi", "mr", "bn"] | None = None
+    phone_last4: str | None = Field(default=None, max_length=4)
+    two_factor_enabled: bool | None = None
+
+    @field_validator("upi_vpa")
+    @classmethod
+    def _vpa(cls, v):
+        if v in (None, ""):
+            return None
+        v = v.strip()
+        if not VPA_RE.match(v):
+            raise ValueError("Invalid UPI VPA format (expected e.g. name@bank)")
+        return v
+
+    @field_validator("phone_last4")
+    @classmethod
+    def _last4(cls, v):
+        if v in (None, ""):
+            return None
+        v = v.strip()
+        if not re.fullmatch(r"\d{4}", v):
+            raise ValueError("Provide only the last 4 digits of your mobile number")
+        return v
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)

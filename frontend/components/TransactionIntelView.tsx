@@ -1,11 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useLang } from "@/components/LangProvider";
 import {
   ConsistencyFinding,
+  detectRecurringAutopayPatterns,
+  exportNormalizedCsv,
   LedgerTxn,
   parseTransactionCsv,
   runDeterministicConsistencyChecks,
+  SAMPLE_INDIAN_BANK_CSV,
   SAMPLE_STATEMENT_CSV,
 } from "@/lib/consistencyRules";
 
@@ -24,6 +28,7 @@ function severityBadge(sev: ConsistencyFinding["severity"]) {
 }
 
 export default function TransactionIntelView() {
+  const { t } = useLang();
   const [csvText, setCsvText] = useState(SAMPLE_STATEMENT_CSV);
   const [complaintContext, setComplaintContext] = useState("FAILED_TRANSACTION");
   const [manualAmt, setManualAmt] = useState("");
@@ -105,18 +110,31 @@ export default function TransactionIntelView() {
   }
 
   const totalVolume = allTxns.reduce((acc, t) => acc + t.amount, 0);
+  const autopayMatches = useMemo(() => detectRecurringAutopayPatterns(allTxns), [allTxns]);
+
+  function downloadNormalizedCsv() {
+    if (allTxns.length === 0) return;
+    const csv = exportNormalizedCsv(allTxns);
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "payrakshak-normalized-statement.csv";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   return (
     <div className="space-y-6">
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 mb-2">
-          FEATURE 2 · AI TRANSACTION INTELLIGENCE
+          {t("analyzer.badge")}
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-          Statement Analyzer &amp; Deterministic Consistency Engine
+          {t("analyzer.title")}
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Deterministic rules detect duplicate RRNs, status contradictions, and anomalies; AI explains findings without independently declaring fraud.
+          {t("analyzer.subtitle")}
         </p>
       </div>
 
@@ -162,10 +180,15 @@ export default function TransactionIntelView() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 card-3d p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-              Upload or Paste UPI CSV Statement
-            </h3>
-            <div className="flex items-center gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                Upload or Paste UPI / Indian Bank CSV Statement
+              </h3>
+              <span className="text-[11px] font-mono text-sky-700 dark:text-sky-400">
+                Auto-detected: {parsed.detectedFormat === "INDIAN_BANK_STATEMENT" ? "Indian Bank Statement (SBI/HDFC/ICICI)" : "PayRakshak Standard CSV"}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <label className="cursor-pointer px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800">
                 Upload .csv
                 <input
@@ -178,12 +201,30 @@ export default function TransactionIntelView() {
               <button
                 type="button"
                 onClick={() => {
+                  setCsvText(SAMPLE_INDIAN_BANK_CSV);
+                  setExplanation(null);
+                }}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-500/20 hover:bg-amber-500/20"
+              >
+                Indian Bank CSV Sample
+              </button>
+              <button
+                type="button"
+                onClick={() => {
                   setCsvText(SAMPLE_STATEMENT_CSV);
                   setExplanation(null);
                 }}
                 className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 hover:bg-sky-500/20"
               >
-                Reset Sample CSV
+                Standard Sample
+              </button>
+              <button
+                type="button"
+                onClick={downloadNormalizedCsv}
+                disabled={allTxns.length === 0}
+                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+              >
+                Export Normalized CSV
               </button>
             </div>
           </div>
@@ -346,6 +387,44 @@ export default function TransactionIntelView() {
           )}
         </div>
       </div>
+
+      {/* UPI AutoPay / Recurring Mandate Detector */}
+      {autopayMatches.length > 0 && (
+        <div className="card-3d p-5 space-y-3 border-indigo-200 dark:border-indigo-900/60">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                R016 · Recurring / UPI AutoPay Mandate Detector
+              </div>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                Detected {autopayMatches.length} Recurring Debit Pattern(s)
+              </h3>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {autopayMatches.map((m) => (
+              <div key={m.counterparty + m.amount} className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-900/50 space-y-1">
+                <div className="font-bold text-slate-900 dark:text-white">
+                  {m.counterparty} · ₹{m.amount.toLocaleString("en-IN")} × {m.occurrences} debits
+                </div>
+                <div className="font-mono text-[11px] text-slate-500">
+                  Dates: {m.dates.join(", ")}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="text-xs text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/60 p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-1">
+            <div className="font-semibold text-slate-800 dark:text-slate-200">
+              How to Pause or Revoke an Unwanted UPI AutoPay Mandate:
+            </div>
+            <p>• <b>Google Pay:</b> Profile → Autopay → Select mandate → Pause or Revoke Autopay.</p>
+            <p>• <b>PhonePe:</b> Profile → AutoPay Settings → Select merchant → Pause / Delete AutoPay.</p>
+            <p>• <b>Paytm / BHIM:</b> Search &ldquo;UPI Automatic Payments / Mandates&rdquo; → Cancel Mandate.</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

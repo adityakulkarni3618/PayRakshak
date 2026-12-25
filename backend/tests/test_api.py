@@ -197,3 +197,25 @@ def test_admin_analytics_and_roles(customer, admin):
     uid = customer.get("/api/v1/auth/me").json()["id"]
     assert admin.post(f"/api/v1/admin/users/{uid}/role", json={"role": "SUPPORT_AGENT"}).status_code == 200
     assert admin.get("/api/v1/admin/audit-events").json()["total"] > 0
+
+
+def test_user_profile_and_password_change(customer):
+    p = customer.get("/api/v1/auth/profile")
+    assert p.status_code == 200 and p.json()["role"] == "CUSTOMER"
+    assert customer.patch("/api/v1/auth/profile", json={"upi_vpa": "bad-vpa"}).status_code == 422
+    r = customer.patch("/api/v1/auth/profile", json={
+        "full_name": "Aditya K",
+        "upi_vpa": "aditya@okicici",
+        "primary_bank": "HDFC Bank",
+        "preferred_psp": "Google Pay",
+        "preferred_language": "mr",
+        "phone_last4": "4321",
+        "two_factor_enabled": True,
+        "role": "ADMIN",  # must be ignored; role comes strictly from DB
+    })
+    assert r.status_code == 200
+    d = r.json()
+    assert d["full_name"] == "Aditya K" and d["upi_vpa"] == "aditya@okicici"
+    assert d["masked_phone"] == "+91 ••••••4321" and d["role"] == "CUSTOMER"
+    assert customer.post("/api/v1/auth/change-password", json={"current_password": "wrong", "new_password": "new-valid-password-1"}).status_code == 400
+    assert customer.post("/api/v1/auth/change-password", json={"current_password": PW, "new_password": "new-valid-password-1"}).status_code == 200

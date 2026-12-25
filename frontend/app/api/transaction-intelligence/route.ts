@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkApiRateLimit, getClientIp } from "@/lib/apiRateLimit";
 import { ConsistencyFinding } from "@/lib/consistencyRules";
 import { redactSensitiveTokens } from "@/lib/disputeAnalyzer";
 import { callServerJsonLlm } from "@/lib/serverAi";
@@ -16,6 +17,14 @@ Important constraint:
 }`;
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req.headers);
+  const rl = checkApiRateLimit(ip, "txn-intel", 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   try {
     const body = await req.json().catch(() => ({}));
     const txn = body?.transaction;

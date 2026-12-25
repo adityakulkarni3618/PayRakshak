@@ -9,12 +9,19 @@ import {
 } from "@/lib/disputeAnalyzer";
 import { ButtonToProgress, OriginAwareMenu } from "@/components/motion/MicroInteractions";
 import AppleOtpVerify from "@/components/AppleOtpVerify";
+import { loadSavedComplaintDraft, saveComplaintDraft } from "@/lib/localDrafts";
+import { formatProfileContextLine, UserProfileData } from "@/lib/userProfile";
+import { useLang } from "@/components/LangProvider";
+import TatTimelineCalculator from "@/components/TatTimelineCalculator";
 
 export default function ComplaintGeneratorView({
   seededDraft,
+  userProfile,
 }: {
   seededDraft?: { draft: StructuredComplaintDraft; rawInput: string } | null;
+  userProfile?: UserProfileData;
 }) {
+  const { t } = useLang();
   const initial = analyzeDisputeLocally("₹2,000 deducted twice for one payment.");
   const [quickPrompt, setQuickPrompt] = useState("₹2,000 deducted twice for one payment.");
   const [draft, setDraft] = useState<StructuredComplaintDraft>(initial.complaintDraft);
@@ -23,13 +30,40 @@ export default function ComplaintGeneratorView({
   const [copied, setCopied] = useState(false);
   const [show2fa, setShow2fa] = useState(false);
 
+  const profileLine = userProfile ? formatProfileContextLine(userProfile) : "";
+
+  function applyProfileDetails(d: StructuredComplaintDraft): StructuredComplaintDraft {
+    if (!profileLine || d.transactionDetails.includes("Complainant:") || d.transactionDetails.includes("Sender VPA:")) {
+      return d;
+    }
+    return {
+      ...d,
+      transactionDetails: `${d.transactionDetails}\n${profileLine}`,
+    };
+  }
+
   useEffect(() => {
     if (seededDraft) {
       setQuickPrompt(seededDraft.rawInput);
-      setDraft(seededDraft.draft);
+      const next = applyProfileDetails(seededDraft.draft);
+      setDraft(next);
       setChecked({});
+      saveComplaintDraft(seededDraft.rawInput, next);
+    } else {
+      const saved = loadSavedComplaintDraft();
+      if (saved) {
+        setQuickPrompt(saved.prompt);
+        setDraft(applyProfileDetails(saved.draft));
+      } else if (profileLine) {
+        setDraft((prev) => applyProfileDetails(prev));
+      }
     }
-  }, [seededDraft]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seededDraft, profileLine]);
+
+  useEffect(() => {
+    saveComplaintDraft(quickPrompt, draft);
+  }, [quickPrompt, draft]);
 
   async function generateFromText() {
     if (quickPrompt.trim().length < 10) return;
@@ -42,7 +76,7 @@ export default function ComplaintGeneratorView({
       });
       const data: DisputeAnalysisResult = await res.json();
       if (res.ok && data?.complaintDraft) {
-        setDraft(data.complaintDraft);
+        setDraft(applyProfileDetails(data.complaintDraft));
         setChecked({});
       }
     } finally {
@@ -67,6 +101,34 @@ export default function ComplaintGeneratorView({
     a.download = "UPIResolve-Complaint-Draft.txt";
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function openEmailDraft() {
+    const subject = encodeURIComponent(draft.subject);
+    const body = encodeURIComponent(fullText);
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  }
+
+  async function shareComplaint() {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: draft.subject, text: fullText });
+        return;
+      } catch {
+        // User cancelled or share unsupported; fall back to copy
+      }
+    }
+    copyAll();
+  }
+
+  function insertRbiClause(clause: string) {
+    setDraft((prev) => {
+      if (prev.expectedResolution.includes("DPSS.CO.PD")) return prev;
+      return {
+        ...prev,
+        expectedResolution: `${prev.expectedResolution.trim()}\n\n${clause}`,
+      };
+    });
   }
 
   function printPdf() {
@@ -97,13 +159,13 @@ export default function ComplaintGeneratorView({
     <div className="space-y-6">
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-0.5 text-[11px] font-semibold text-sky-700 dark:text-sky-300 mb-2">
-          FEATURE 3 · AI COMPLAINT GENERATOR
+          {t("gen.badge")}
         </div>
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
-          Formal Banking &amp; NPCI Complaint Builder
+          {t("gen.title")}
         </h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-          Auto-generate a structured complaint from one sentence, edit every field, verify your evidence checklist, and export.
+          {t("gen.subtitle")}
         </p>
       </div>
 
@@ -121,7 +183,7 @@ export default function ComplaintGeneratorView({
           onClick={generateFromText}
           className="btn-3d-primary text-xs shrink-0"
         >
-          {generating ? "Generating Draft…" : "✨ Generate Structured Complaint"}
+          {generating ? t("common.loading") : t("gen.generateBtn")}
         </button>
       </div>
 
@@ -198,9 +260,11 @@ export default function ComplaintGeneratorView({
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">Export Preview</h3>
               <div className="flex items-center gap-2">
                 <OriginAwareMenu
-                  label={copied ? "✓ Copied" : "Export"}
+                  label={copied ? "✓ Copied" : "Export / Share"}
                   items={[
                     { label: "Copy Formal Complaint", onClick: copyAll },
+                    { label: "Email to Bank Support", onClick: openEmailDraft },
+                    { label: "Share via Mobile / WhatsApp", onClick: shareComplaint },
                     { label: "Download .txt File", onClick: downloadTxt },
                     { label: "Print Official PDF", onClick: printPdf },
                     { label: "2FA Verify Export (482–916)", onClick: () => setShow2fa((v) => !v) },
@@ -230,6 +294,9 @@ export default function ComplaintGeneratorView({
           </div>
         </div>
       </div>
+
+      {/* RBI ₹100/Day Compensation & TAT Clause Inserter */}
+      <TatTimelineCalculator onInsertClause={insertRbiClause} />
     </div>
   );
 }

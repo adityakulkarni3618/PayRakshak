@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { checkApiRateLimit, getClientIp } from "@/lib/apiRateLimit";
 import { redactSensitiveTokens } from "@/lib/disputeAnalyzer";
-import { callServerJsonLlm } from "@/lib/serverAi";
+import { callServerJsonLlm, getResponseLanguageInstruction } from "@/lib/serverAi";
 
 const SYSTEM_PROMPT = `You are the AI Resolution Assistant for UPIResolve AI 2.0 (PayRakshak).
 Answer user questions about UPI disputes, failed transactions, duplicate debits, pending statuses, and complaint filing in India.
@@ -100,6 +101,14 @@ function fallbackResolutionAnswer(q: string) {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = getClientIp(req.headers);
+  const rl = checkApiRateLimit(ip, "resolution-chat", 30, 60_000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { error: "Too many questions right now. Please wait a moment." },
+      { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } }
+    );
+  }
   try {
     const body = await req.json().catch(() => ({}));
     const rawQ = typeof body?.question === "string" ? body.question.trim() : "";
@@ -107,12 +116,63 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Please enter a question." }, { status: 400 });
     }
     const cleanQ = redactSensitiveTokens(rawQ.slice(0, 1000));
-    const fb = fallbackResolutionAnswer(cleanQ);
+    const rawHistory = Array.isArray(body?.history) ? body.history.slice(-6) : [];
+    const historyBlock = rawHistory
+      .filter((h: any) => typeof h?.question === "string" && typeof h?.answer === "string")
+      .map(
+        (h: any) =>
+          `User: ${redactSensitiveTokens(h.question.slice(0, 300))}\nAssistant: ${redactSensitiveTokens(
+            h.answer.slice(0, 400)
+          )}`
+      )
+      .join("\n\n");
 
-    const llm = await callServerJsonLlm(
-      SYSTEM_PROMPT,
-      `User question about UPI disputes:\n"${cleanQ}"`
-    );
+    const pBank =
+      typeof body?.profileContext?.primaryBank === "string"
+        ? redactSensitiveTokens(body.profileContext.primaryBank.trim().slice(0, 80))
+        : "";
+    const pPsp =
+      typeof body?.profileContext?.preferredPsp === "string"
+        ? redactSensitiveTokens(body.profileContext.preferredPsp.trim().slice(0, 40))
+        : "";
+    const profileLine =
+      pBank || pPsp
+        ? `User profile preferences: Issuing Bank=${pBank || "unspecified"}, UPI App=${pPsp || "unspecified"}. Tailor the Bank-Specific Policy Note accordingly.`
+        : "";
+
+    const lang = typeof body?.lang === "string" ? body.lang : "en";
+    const fb = fallbackResolutionAnswer(cleanQ);
+    if (pBank || pPsp) {
+      fb.bankSpecificNote = `For ${[pPsp, pBank].filter(Boolean).join(" / ")}: open the transaction detail screen inside ${
+        pPsp || "your UPI app"
+      } to raise an in-app ticket with your RRN, or contact ${pBank || "your issuing bank"}'s official UPI grievance cell if T+1 has elapsed.`;
+    }
+    if (lang === "hi") {
+      fb.answer =
+        "यदि UPI से पैसे कटने के बाद भुगतान विफल या लंबित दिखता है, तो तुरंत दोबारा भुगतान न करें। अपने बैंक स्टेटमेंट और 12-अंकीय RRN की जांच करें।";
+      fb.generalGuidance =
+        "RBI / NPCI नियमों के अनुसार विफल UPI डेबिट (क्रेडिट के बिना) का ऑटो-रिवर्सल T+1 कार्य दिवस के भीतर होना चाहिए; देरी पर ₹100/दिन मुआवज़ा नियम लागू हो सकता है।";
+      fb.bankSpecificNote = `${
+        pBank || "आपका बैंक"
+      } और ${pPsp || "आपका UPI ऐप"} अपनी आंतरिक नीतियों के अनुसार RRN सत्यापन और नोडल शिकायत निपटान समय तय करते हैं।`;
+    } else if (lang === "mr") {
+      fb.answer =
+        "जर UPI मधून पैसे वजा झाल्यानंतर व्यवहार अयशस्वी किंवा प्रलंबित दिसत असेल, तर लगेच पुन्हा पेमेंट करू नका. तुमचे बँक स्टेटमेंट आणि 12-अंकी RRN तपासा.";
+      fb.generalGuidance =
+        "RBI / NPCI नियमांनुसार अयशस्वी UPI डेबिट (क्रेडिटशिवाय) T+1 दिवसांत आपोआप परत होणे आवश्यक आहे; विलंबासाठी ₹100/दिवस भरपाई नियम लागू होऊ शकतो.";
+      fb.bankSpecificNote = `${
+        pBank || "तुमची बँक"
+      } आणि ${pPsp || "तुमचे UPI अॅप"} यांच्या अंतर्गत धोरणानुसार RRN पडताळणी व तक्रार निवारण कालावधी ठरतो.`;
+    }
+
+    const promptParts = [
+      getResponseLanguageInstruction(lang),
+      profileLine,
+      historyBlock ? `Prior conversation:\n${historyBlock}` : "",
+      `Question about UPI disputes:\n"${cleanQ}"`,
+    ].filter(Boolean);
+
+    const llm = await callServerJsonLlm(SYSTEM_PROMPT, promptParts.join("\n\n"));
 
     if (llm?.data && typeof llm.data.answer === "string") {
       return NextResponse.json({

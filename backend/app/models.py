@@ -28,6 +28,19 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class UserProfile(Base):
+    __tablename__ = "user_profiles"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), unique=True, index=True)
+    upi_vpa: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    primary_bank: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    preferred_psp: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    preferred_language: Mapped[str] = mapped_column(String(10), default="en")
+    masked_phone: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    two_factor_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class ImportBatch(Base):
     __tablename__ = "transaction_imports"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)

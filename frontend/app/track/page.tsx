@@ -4,6 +4,7 @@ import { useState } from "react";
 import { API } from "@/lib/api";
 import { Badge, Notice } from "@/components/ui";
 import { ThemeToggle } from "@/components/ThemeProvider";
+import { LangToggle, useLang } from "@/components/LangProvider";
 
 type CaseInfo = {
   case_id: string;
@@ -99,6 +100,7 @@ const DEMO_CASES: Record<string, CaseInfo> = {
 };
 
 export default function TrackCase() {
+  const { t } = useLang();
   const [ref, setRef] = useState("");
   const [result, setResult] = useState<CaseInfo | null>(null);
   const [error, setError] = useState("");
@@ -153,7 +155,10 @@ export default function TrackCase() {
           </div>
           <span className="font-semibold text-base text-slate-900 dark:text-white">PayRakshak</span>
         </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-2">
+          <LangToggle />
+          <ThemeToggle />
+        </div>
       </header>
 
       <main className="flex flex-1 flex-col items-center px-4 py-16">
@@ -164,9 +169,9 @@ export default function TrackCase() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
               </svg>
             </div>
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">Track a Dispute Case</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t("track.title")}</h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-              Enter your Case Reference ID to check your dispute status — no login required.
+              {t("track.subtitle")}
             </p>
           </div>
 
@@ -187,7 +192,7 @@ export default function TrackCase() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
                   </svg>
-                ) : "Track"}
+                ) : t("track.btn")}
               </button>
             </form>
             <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">

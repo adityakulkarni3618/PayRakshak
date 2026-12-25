@@ -6,6 +6,7 @@ import { LangProvider } from "@/components/LangProvider";
 export const metadata: Metadata = {
   title: "PayRakshak — UPIResolve AI",
   description: "Official AI-Powered UPI Dispute Detection & Resolution Platform",
+  manifest: "/manifest.json",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

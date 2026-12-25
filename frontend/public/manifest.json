@@ -1,0 +1,9 @@
+{
+  "name": "PayRakshak — UPIResolve AI",
+  "short_name": "PayRakshak",
+  "description": "AI-powered UPI dispute resolution, bank statement consistency analyzer, and pre-payment scam shield.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0F17",
+  "theme_color": "#0284c7"
+}
