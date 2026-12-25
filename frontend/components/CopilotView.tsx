@@ -16,22 +16,22 @@ import {
 const COPILOT_PRESETS = [
   {
     id: "gpay_5000",
-    label: "GPay ₹5,000 Failed Transfer",
+    labelKey: "copilot.preset1",
     text: "I transferred ₹5,000 to my friend through Google Pay. My account was debited, but the receiver hasn't received the money.",
   },
   {
     id: "dup_2000",
-    label: "₹2,000 Deducted Twice",
+    labelKey: "copilot.preset2",
     text: "₹2,000 deducted twice for one payment at Metro Mart UPI.",
   },
   {
     id: "fraud_14500",
-    label: "Unauthorized ₹14,500 Debit",
+    labelKey: "copilot.preset3",
     text: "An unknown UPI transaction of ₹14,500 was debited to kyc.refund99@ybl at 2:18 AM. I did not authorize this.",
   },
   {
     id: "sms_alert",
-    label: "Bank SMS Alert",
+    labelKey: "copilot.preset4",
     text: "Rs.2499.00 debited from A/c XX4821 on 20-Dec to quickshop@okaxis UPI Ref 635492018472. POS declined.",
   },
 ];
@@ -57,7 +57,7 @@ export default function CopilotView({
   onSendToGenerator: (analysis: DisputeAnalysisResult, rawText: string) => void;
   onAnalysisComplete?: (analysis: DisputeAnalysisResult) => void;
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [text, setText] = useState(COPILOT_PRESETS[0].text);
   const [loading, setLoading] = useState(false);
   const [scanningReceipt, setScanningReceipt] = useState(false);
@@ -136,7 +136,7 @@ export default function CopilotView({
       const res = await fetch("/api/analyze-dispute", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: clean }),
+        body: JSON.stringify({ text: clean, lang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Analysis failed.");
@@ -163,9 +163,9 @@ export default function CopilotView({
 
   useEffect(() => {
     setHistory(loadCopilotHistory());
-    analyze(COPILOT_PRESETS[0].text);
+    analyze(text || COPILOT_PRESETS[0].text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     if (externalPrompt?.text) {
@@ -216,7 +216,7 @@ export default function CopilotView({
                   : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-sky-400"
               }`}
             >
-              {p.label}
+              {t(p.labelKey)}
             </button>
           ))}
         </div>
@@ -226,7 +226,7 @@ export default function CopilotView({
           rows={3}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder='e.g., "I transferred ₹5,000 to my friend through Google Pay. My account was debited, but the receiver hasn&#39;t received the money."'
+          placeholder={t("copilot.placeholder")}
           className="input-3d text-sm leading-relaxed"
         />
 
@@ -349,7 +349,7 @@ export default function CopilotView({
               </h3>
               <div className="flex items-center gap-2">
                 <span className={`px-2.5 py-0.5 rounded border text-[11px] font-bold ${priorityBadge(result.complaintPriority)}`}>
-                  Priority: {result.complaintPriority}
+                  {t("copilot.priority")}: {result.complaintPriority}
                 </span>
                 <span className="px-2.5 py-0.5 rounded border border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300 text-[11px] font-mono font-semibold">
                   {result.executionMode}
@@ -359,13 +359,13 @@ export default function CopilotView({
 
             <div className="divide-y divide-slate-100 dark:divide-slate-800/70 text-sm">
               {[
-                ["Dispute Category", `${result.complaintCategory} (${result.categoryCode})`],
-                ["Transaction Amount", result.transactionAmount],
-                ["Problem Identified", result.problemSummary],
-                ["Transaction Status", result.transactionStatus],
-                ["Information Required", result.informationRequired.join(" · ")],
-                ["Suggested Action", result.suggestedAction],
-                ["Complaint Priority", `${result.complaintPriority} — ${result.priorityReason}`],
+                [t("copilot.param.category"), `${result.complaintCategory} (${result.categoryCode})`],
+                [t("copilot.param.amount"), result.transactionAmount],
+                [t("copilot.param.problem"), result.problemSummary],
+                [t("copilot.param.status"), result.transactionStatus],
+                [t("copilot.param.info"), result.informationRequired.join(" · ")],
+                [t("copilot.param.action"), result.suggestedAction],
+                [t("copilot.param.priority"), `${result.complaintPriority} — ${result.priorityReason}`],
               ].map(([param, val]) => (
                 <div key={param} className="grid grid-cols-1 sm:grid-cols-12 px-5 py-3 gap-1 sm:gap-4">
                   <div className="sm:col-span-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -391,24 +391,24 @@ export default function CopilotView({
 
               <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
                 <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Hybrid Intelligence Pipeline
+                  {t("copilot.pipeline")}
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-slate-500 block text-[10px]">ML Classifier</span>
+                    <span className="text-slate-500 block text-[10px]">{t("copilot.ml")}</span>
                     <span className="font-medium text-slate-800 dark:text-slate-200">TF-IDF + LogReg</span>
                   </div>
                   <div className="p-2 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-slate-500 block text-[10px]">Consistency</span>
-                    <span className="font-medium text-slate-800 dark:text-slate-200">Rules R001–R015</span>
+                    <span className="text-slate-500 block text-[10px]">{t("copilot.consistency")}</span>
+                    <span className="font-medium text-slate-800 dark:text-slate-200">Rules R001–R016</span>
                   </div>
                   <div className="p-2 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-slate-500 block text-[10px]">AI Reasoner</span>
+                    <span className="text-slate-500 block text-[10px]">{t("copilot.reasoner")}</span>
                     <span className="font-medium text-slate-800 dark:text-slate-200">{result.engine}</span>
                   </div>
                   <div className="p-2 rounded bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-slate-500 block text-[10px]">Final Control</span>
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">Human Review</span>
+                    <span className="text-slate-500 block text-[10px]">{t("copilot.humanControl")}</span>
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-400">{t("copilot.humanReview")}</span>
                   </div>
                 </div>
               </div>

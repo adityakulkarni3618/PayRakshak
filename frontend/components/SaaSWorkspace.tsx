@@ -295,7 +295,7 @@ export default function SaaSWorkspace() {
                       <div className="font-bold text-sm text-slate-900 dark:text-white">{card.title}</div>
                       <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{card.desc}</p>
                       <div className="text-xs font-semibold text-sky-600 dark:text-sky-400 pt-1">
-                        Open Module ➔
+                        {t("ws.openModule")}
                       </div>
                     </button>
                   </VelocityTilt>
@@ -351,12 +351,12 @@ export default function SaaSWorkspace() {
         {/* Governance Footer */}
         <footer className="border-t border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0B0F17] px-4 sm:px-6 lg:px-8 py-5 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-3">
           <span>
-            🛡️ PayRakshak · UPIResolve AI 2.0 — Decision-support &amp; advisory recommendations only (`ADVISORY_ONLY`).
+            🛡️ {t("ws.footerNote")}
           </span>
           <div className="flex items-center gap-4">
-            <Link href="/track" className="hover:text-slate-800 dark:hover:text-slate-300">Track Case</Link>
-            <Link href="/privacy" className="hover:text-slate-800 dark:hover:text-slate-300">Privacy</Link>
-            <Link href="/login" className="hover:text-slate-800 dark:hover:text-slate-300">Sign In</Link>
+            <Link href="/track" className="hover:text-slate-800 dark:hover:text-slate-300">{t("nav.track")}</Link>
+            <Link href="/privacy" className="hover:text-slate-800 dark:hover:text-slate-300">{t("nav.privacy")}</Link>
+            <Link href="/login" className="hover:text-slate-800 dark:hover:text-slate-300">{t("nav.signIn")}</Link>
           </div>
         </footer>
       </div>

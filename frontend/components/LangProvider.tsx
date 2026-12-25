@@ -22,23 +22,31 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
 
   useEffect(() => {
-    const stored = localStorage.getItem("pr-lang") as Lang | null;
-    if (stored && stored in STRINGS) {
-      setLangState(stored);
-      document.documentElement.lang = stored;
+    try {
+      const stored = localStorage.getItem("pr-lang") as Lang | null;
+      if (stored && stored in STRINGS) {
+        setLangState(stored);
+        document.documentElement.lang = stored;
+      }
+    } catch {
+      // Ignore storage access restrictions
     }
   }, []);
 
   function setLang(l: Lang) {
     setLangState(l);
-    localStorage.setItem("pr-lang", l);
+    try {
+      localStorage.setItem("pr-lang", l);
+    } catch {
+      // Ignore storage access restrictions
+    }
     if (typeof document !== "undefined") {
       document.documentElement.lang = l;
     }
   }
 
   function t(key: string): string {
-    return STRINGS[lang][key] ?? STRINGS.en[key] ?? key;
+    return STRINGS[lang]?.[key] ?? STRINGS.en[key] ?? key;
   }
 
   return <LangCtx.Provider value={{ lang, setLang, t }}>{children}</LangCtx.Provider>;
@@ -49,29 +57,42 @@ export function useLang() {
 }
 
 // ──────────────────────────────────────────────────────────────
-// Toggle button component
+// Direct 3-Language Switcher (English · हिन्दी · मराठी)
 // ──────────────────────────────────────────────────────────────
+const SWITCH_OPTIONS: { code: Lang; label: string; full: string }[] = [
+  { code: "en", label: "EN", full: "English" },
+  { code: "hi", label: "हिन्दी", full: "Hindi" },
+  { code: "mr", label: "मराठी", full: "Marathi" },
+];
+
 export function LangToggle() {
   const { lang, setLang } = useLang();
-  const order: Lang[] = ["en", "hi", "mr", "bn"];
-  const labels: Record<Lang, string> = {
-    en: "EN · English",
-    hi: "HI · हिन्दी",
-    mr: "MR · मराठी",
-    bn: "BN · বাংলা",
-  };
-  const next = order[(order.indexOf(lang) + 1) % order.length];
   return (
-    <button
+    <div
       id="lang-toggle"
-      type="button"
-      onClick={() => setLang(next)}
-      className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-      aria-label={`Switch language (current: ${labels[lang]})`}
-      title={`Switch to ${labels[next]}`}
+      role="group"
+      aria-label="Select language: English, Hindi, or Marathi"
+      className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800/90 p-0.5"
     >
-      <span>🌐</span>
-      <span>{labels[lang]}</span>
-    </button>
+      {SWITCH_OPTIONS.map((opt) => {
+        const active = lang === opt.code;
+        return (
+          <button
+            key={opt.code}
+            type="button"
+            onClick={() => setLang(opt.code)}
+            aria-pressed={active}
+            title={`Switch to ${opt.full}`}
+            className={`px-2 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+              active
+                ? "bg-sky-600 text-white shadow-sm"
+                : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+            }`}
+          >
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
