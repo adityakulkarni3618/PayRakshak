@@ -11,6 +11,9 @@ export type TatSummary = {
   currentStageLabel: string;
   autoReversalOverdue: boolean;
   ombudsmanEligible: boolean;
+  overdueDaysBeyondT1: number;
+  estimatedCompensationInr: number;
+  compensationEligibleCategory: boolean;
 };
 
 function addDays(base: Date, days: number): Date {
@@ -28,7 +31,8 @@ function fmtDay(d: Date): string {
 }
 
 /**
- * Computes RBI / NPCI Turnaround Time (TAT) dispute milestones from a transaction date.
+ * Computes RBI / NPCI Turnaround Time (TAT) dispute milestones & ₹100/day delay compensation
+ * under RBI Circular DPSS.CO.PD No.629/02.14.006/2019-20.
  */
 export function calculateNpciTimeline(
   txnDateStr: string,
@@ -49,6 +53,10 @@ export function calculateNpciTimeline(
   const reachedT5 = nowDate.getTime() >= t5.getTime();
   const reachedT30 = nowDate.getTime() >= t30.getTime();
 
+  const msBeyondT1 = Math.max(0, nowDate.getTime() - t1.getTime());
+  const overdueDaysBeyondT1 = isFailedOrDup ? Math.floor(msBeyondT1 / (1000 * 60 * 60 * 24)) : 0;
+  const estimatedCompensationInr = overdueDaysBeyondT1 * 100;
+
   const milestones: TatMilestone[] = [
     {
       code: "T0",
@@ -64,7 +72,7 @@ export function calculateNpciTimeline(
         : "T+1 Day · Initial PSP Dispute Filing",
       dateLabel: fmtDay(t1),
       description: isFailedOrDup
-        ? "Failed UPI debits without beneficiary credit should auto-reverse by T+1 day."
+        ? "Failed UPI debits without beneficiary credit should auto-reverse by T+1 day (₹100/day delay compensation applies thereafter)."
         : "Raise an in-app dispute ticket with your RRN and order details.",
       reached: reachedT1,
     },
@@ -102,5 +110,17 @@ export function calculateNpciTimeline(
     currentStageLabel,
     autoReversalOverdue: isFailedOrDup && reachedT1,
     ombudsmanEligible: reachedT30,
+    overdueDaysBeyondT1,
+    estimatedCompensationInr,
+    compensationEligibleCategory: isFailedOrDup,
   };
+}
+
+export function buildRbiTatClause(summary: TatSummary): string {
+  if (!summary.compensationEligibleCategory || summary.overdueDaysBeyondT1 <= 0) {
+    return "Kindly confirm settlement status and initiate auto-reversal within the RBI Turnaround Time (T+1 day) framework.";
+  }
+  return `As the transaction remains unresolved ${summary.overdueDaysBeyondT1} day(s) beyond the RBI T+1 auto-reversal deadline, please also review ₹${summary.estimatedCompensationInr.toLocaleString(
+    "en-IN"
+  )} (₹100/day) delay compensation applicability under the RBI Harmonisation of TAT Circular (DPSS.CO.PD No.629/02.14.006/2019-20).`;
 }

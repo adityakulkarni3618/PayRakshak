@@ -12,6 +12,7 @@ import AppleOtpVerify from "@/components/AppleOtpVerify";
 import { loadSavedComplaintDraft, saveComplaintDraft } from "@/lib/localDrafts";
 import { formatProfileContextLine, UserProfileData } from "@/lib/userProfile";
 import { useLang } from "@/components/LangProvider";
+import TatTimelineCalculator from "@/components/TatTimelineCalculator";
 
 export default function ComplaintGeneratorView({
   seededDraft,
@@ -100,6 +101,34 @@ export default function ComplaintGeneratorView({
     a.download = "UPIResolve-Complaint-Draft.txt";
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function openEmailDraft() {
+    const subject = encodeURIComponent(draft.subject);
+    const body = encodeURIComponent(fullText);
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  }
+
+  async function shareComplaint() {
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: draft.subject, text: fullText });
+        return;
+      } catch {
+        // User cancelled or share unsupported; fall back to copy
+      }
+    }
+    copyAll();
+  }
+
+  function insertRbiClause(clause: string) {
+    setDraft((prev) => {
+      if (prev.expectedResolution.includes("DPSS.CO.PD")) return prev;
+      return {
+        ...prev,
+        expectedResolution: `${prev.expectedResolution.trim()}\n\n${clause}`,
+      };
+    });
   }
 
   function printPdf() {
@@ -231,9 +260,11 @@ export default function ComplaintGeneratorView({
               <h3 className="text-sm font-bold text-slate-900 dark:text-white">Export Preview</h3>
               <div className="flex items-center gap-2">
                 <OriginAwareMenu
-                  label={copied ? "✓ Copied" : "Export"}
+                  label={copied ? "✓ Copied" : "Export / Share"}
                   items={[
                     { label: "Copy Formal Complaint", onClick: copyAll },
+                    { label: "Email to Bank Support", onClick: openEmailDraft },
+                    { label: "Share via Mobile / WhatsApp", onClick: shareComplaint },
                     { label: "Download .txt File", onClick: downloadTxt },
                     { label: "Print Official PDF", onClick: printPdf },
                     { label: "2FA Verify Export (482–916)", onClick: () => setShow2fa((v) => !v) },
@@ -263,6 +294,9 @@ export default function ComplaintGeneratorView({
           </div>
         </div>
       </div>
+
+      {/* RBI ₹100/Day Compensation & TAT Clause Inserter */}
+      <TatTimelineCalculator onInsertClause={insertRbiClause} />
     </div>
   );
 }

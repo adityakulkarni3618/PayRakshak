@@ -4,6 +4,8 @@ import { API, api, fmtDate, money, pretty } from "@/lib/api";
 import { Badge, Notice, Skeleton, useLoad } from "./ui";
 import { generatePrintDossier } from "./DossierExport";
 import { HoldToConfirm } from "./motion/MicroInteractions";
+import TatTimelineCalculator from "./TatTimelineCalculator";
+import BankDirectoryCard from "./BankDirectoryCard";
 
 export default function CaseView({ caseId, staff, role }: { caseId: string; staff: boolean; role?: string }) {
   const base = staff ? `/api/v1/support/cases/${caseId}` : `/api/v1/disputes/${caseId}`;
@@ -159,6 +161,13 @@ export default function CaseView({ caseId, staff, role }: { caseId: string; staf
         <p className="text-xs text-slate-500 dark:text-slate-400">The system never moves money. Resolving only records your decision; any refund goes through the bank or payment provider.</p></section>}
 
       <section className="card"><h2 className="mb-2 font-medium">Timeline</h2>{tl.data?.map((e: any, i: number) => <p key={i} className="border-t border-slate-200 dark:border-slate-800 py-1.5 text-sm first:border-0"><span className="text-xs text-slate-500 dark:text-slate-400">{fmtDate(e.created_at)}</span> {pretty(e.action)}{e.detail?.to && <> → <Badge v={e.detail.to} /></>}{staff && e.detail?.note && <span className="text-slate-500 dark:text-slate-400"> · {e.detail.note}</span>}</p>)}</section>
+
+      <TatTimelineCalculator
+        defaultCategory={d.effective_category || "FAILED_TRANSACTION"}
+        defaultDate={d.transaction?.occurred_at || d.created_at}
+      />
+
+      {!staff && <BankDirectoryCard />}
     </div>
   );
 }
