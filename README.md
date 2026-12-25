@@ -4,7 +4,7 @@
 > *Your AI-powered financial dispute companion.*
 
 [![Backend Pytest](https://img.shields.io/badge/Backend%20Tests-24%20Cases-brightgreen)](backend/tests/)
-[![Frontend Vitest](https://img.shields.io/badge/Frontend%20Vitest-12%2F12%20Passing-brightgreen)](frontend/__tests__/)
+[![Frontend Vitest](https://img.shields.io/badge/Frontend%20Vitest-14%2F14%20Passing-brightgreen)](frontend/__tests__/)
 [![Next.js](https://img.shields.io/badge/Next.js-14.2.15-blue)](https://nextjs.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115.0-009688)](https://fastapi.tiangolo.com/)
 
@@ -41,15 +41,17 @@ graph TD
 1. **AI Financial Dispute Copilot (`CopilotView` + `/api/analyze-dispute` + `/api/extract-receipt`):**
    - Accepts natural-language payment issues, multilingual voice input (`EN / HI / MR` via Web Speech API), or UPI payment screenshots (PNG/JPG/WEBP via Gemini Flash Vision) to extract amount, RRN, VPA, and status automatically.
    - Extracts category, amount, problem summary, required evidence, suggested action, priority, and explains **why** it classified the complaint that way, with safe local draft history.
-2. **AI Transaction Intelligence (`TransactionIntelView` + `/api/transaction-intelligence`):**
-   - Supports manual entry or CSV bank statement upload (`USER_IMPORTED`).
-   - Runs deterministic consistency rules (`R001_DUPLICATE_EXTERNAL_REF`, `R002_SIMILAR_TXN_WINDOW`, `R003_STATUS_CONTRADICTS_COMPLAINT`, `R010_STATUS_REVERSAL_CONFLICT`, etc.) and uses Gemini/Groq only to explain findings in plain English—never declaring fraud independently.
-3. **AI Complaint Generator (`ComplaintGeneratorView`):**
-   - Generates structured, editable banking complaints (Subject, Transaction Details, Problem Description, Expected Resolution, interactive Evidence Checklist) with Copy, `.txt`, Print PDF, local persistence, and optional 2FA export check.
-4. **AI Resolution Assistant (`ResolutionAssistantView` + `/api/resolution-chat` + `TatTimelineCalculator` + `BankDirectoryCard`):**
-   - Multi-turn conversational guidance answering UPI questions while separating **General NPCI/RBI Guidelines** from **Bank-Specific Policies**, paired with an interactive NPCI T+1 / T+5 / T+30 deadline calculator and official Bank/RBI/NPCI Grievance Directory.
-5. **AI Financial Risk Insights (`RiskDashboardPreview`):**
-   - Synthetic risk dashboard displaying transaction anomalies, duplicate reference warnings, category distribution, unresolved complaints, circular risk gauges, and AI explanations.
+2. **AI Transaction Intelligence & Indian Bank Statement Normalizer (`TransactionIntelView` + `/api/transaction-intelligence`):**
+   - Auto-normalizes messy Indian bank CSV exports (SBI, HDFC, ICICI, Axis, PSP narrations) into `USER_IMPORTED` rows and exports canonical CSV.
+   - Runs deterministic consistency rules (`R001_DUPLICATE_EXTERNAL_REF`, `R002_SIMILAR_TXN_WINDOW`, `R003_STATUS_CONTRADICTS_COMPLAINT`, `R010_STATUS_REVERSAL_CONFLICT`, `R016_RECURRING_AUTOPAY_PATTERN`) + UPI AutoPay mandate revoke guide.
+3. **Pre-Payment UPI Scam & QR Shield (`ScamShieldView` + `/api/scam-check`):**
+   - Decodes `upi://pay?...` QR deep links and flags PIN-to-receive collect traps, AnyDesk/TeamViewer remote-access scams, KYC urgency phishing, and suspicious refund VPAs with Cybercrime `1930` & Chakshu links (`ADVISORY_ONLY`).
+4. **AI Complaint Generator (`ComplaintGeneratorView`):**
+   - Generates structured, editable banking complaints with Copy, `.txt`, Print PDF, Email (`mailto:`), Web Share API, RBI ₹100/day TAT Compensation clause insertion, and optional 2FA export check.
+5. **AI Resolution Assistant (`ResolutionAssistantView` + `/api/resolution-chat` + `TatTimelineCalculator` + `BankDirectoryCard`):**
+   - Multi-turn conversational guidance separating **General NPCI/RBI Guidelines** from **Bank-Specific Policies**, paired with an interactive NPCI T+1 / T+5 / T+30 & **RBI ₹100/day compensation calculator** and official Bank/RBI/NPCI Grievance Directory.
+6. **AI Financial Risk Insights (`RiskDashboardPreview`) & Installable PWA (`manifest.json`):**
+   - Synthetic risk dashboard displaying transaction anomalies, duplicate reference warnings, category distribution, circular risk gauges, and AI explanations.
 
 ### Full-Stack Portal & Production Infrastructure
 - **Apple-Style GSAP 2FA Verifier & 10 Micro-Interactions (`2FA & UI Craft`):** Monochrome `482–916` folding OTP verification and GSAP spring physics integrated across the UI.
@@ -99,7 +101,7 @@ py -m pytest -q
 cd frontend
 npm test
 ```
-*Status:* **12 passed out of 12 tests**
+*Status:* **14 passed out of 14 tests**
 
 ---
 

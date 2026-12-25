@@ -2,10 +2,14 @@ import { describe, it, expect } from "vitest";
 import { fmtDate, money, pretty } from "../lib/api";
 import { analyzeDisputeLocally, redactSensitiveTokens } from "../lib/disputeAnalyzer";
 import {
+  detectRecurringAutopayPatterns,
+  exportNormalizedCsv,
   parseTransactionCsv,
   runDeterministicConsistencyChecks,
+  SAMPLE_INDIAN_BANK_CSV,
   SAMPLE_STATEMENT_CSV,
 } from "../lib/consistencyRules";
+import { analyzeScamRiskLocally, parseUpiDeepLink } from "../lib/scamShield";
 import { calculateNpciTimeline } from "../lib/tatCalculator";
 import { checkApiRateLimit } from "../lib/apiRateLimit";
 import {
@@ -82,6 +86,8 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
     const now = new Date("2026-12-22T12:00:00Z");
     const recent = calculateNpciTimeline("2026-12-20T10:00:00Z", "FAILED_TRANSACTION", now);
     expect(recent.autoReversalOverdue).toBe(true);
+    expect(recent.overdueDaysBeyondT1).toBe(1);
+    expect(recent.estimatedCompensationInr).toBe(100);
     expect(recent.ombudsmanEligible).toBe(false);
     expect(recent.milestones).toHaveLength(4);
 
@@ -136,5 +142,38 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
         expect(STRINGS[locale][k]).toBeTruthy();
       }
     }
+  });
+
+  it("normalizes Indian bank CSV narrations and detects recurring UPI AutoPay mandates", () => {
+    const parsed = parseTransactionCsv(SAMPLE_INDIAN_BANK_CSV);
+    expect(parsed.detectedFormat).toBe("INDIAN_BANK_STATEMENT");
+    expect(parsed.items.length).toBe(5);
+    expect(parsed.items[0].counterparty).toBe("ottplay@okicici");
+    expect(parsed.items[0].externalRef).toBe("632419801122");
+    expect(parsed.items.every((t) => t.dataSource === "USER_IMPORTED")).toBe(true);
+
+    const autopay = detectRecurringAutopayPatterns(parsed.items);
+    expect(autopay.length).toBe(1);
+    expect(autopay[0].amount).toBe(499);
+
+    const r16 = runDeterministicConsistencyChecks(parsed.items[0], parsed.items);
+    expect(r16.map((f) => f.ruleId)).toContain("R016_RECURRING_AUTOPAY_PATTERN");
+
+    const normalized = exportNormalizedCsv(parsed.items);
+    expect(normalized).toContain("external_ref,occurred_at,amount,direction,status,counterparty");
+  });
+
+  it("flags PIN-to-receive UPI scams and decodes upi://pay QR links safely", () => {
+    const highRisk = analyzeScamRiskLocally(
+      "Enter your UPI PIN to receive ₹4,500 cashback from refund.kyc@ybl via bit.ly/claim and AnyDesk"
+    );
+    expect(highRisk.riskLevel).toBe("HIGH");
+    expect(highRisk.executionMode).toBe("ADVISORY_ONLY");
+    expect(highRisk.signals.map((s) => s.code)).toContain("SCAM_PIN_TO_RECEIVE");
+    expect(highRisk.signals.map((s) => s.code)).toContain("SCAM_REMOTE_ACCESS_APP");
+
+    const qr = parseUpiDeepLink("upi://pay?pa=store@okaxis&pn=Store&am=1250&tn=Bill1");
+    expect(qr?.pa).toBe("store@okaxis");
+    expect(qr?.am).toBe("1250");
   });
 });
