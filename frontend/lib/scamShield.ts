@@ -186,3 +186,59 @@ export function analyzeScamRiskLocally(rawInput: string): ScamCheckResult {
     engineLabel: "Deterministic Scam Shield (Local Fallback)",
   };
 }
+
+export function localizeScamResult(res: ScamCheckResult, lang?: string): ScamCheckResult {
+  if (lang === "hi") {
+    return {
+      ...res,
+      verdictTitle:
+        res.riskLevel === "HIGH"
+          ? "उच्च जोखिम वाले घोटाले के संकेत — भुगतान न करें और UPI PIN न डालें"
+          : res.riskLevel === "MEDIUM"
+          ? "सावधानी आवश्यक — भुगतान से पहले प्राप्तकर्ता की जांच करें"
+          : "कोई ज्ञात घोटाला शब्द नहीं मिला (फिर भी प्राप्तकर्ता का नाम जांचें)",
+      summary:
+        res.signals.length > 0
+          ? `${res.signals.length} चेतावनी संकेत मिले। पैसे प्राप्त करने के लिए कभी भी UPI PIN न डालें और AnyDesk/TeamViewer ऐप इंस्टॉल न करें।`
+          : "स्वचालित जांच में कोई ज्ञात घोटाला वाक्यांश नहीं मिला, फिर भी UPI PIN डालने से पहले प्राप्तकर्ता का पंजीकृत बैंक नाम अवश्य जांचें।",
+      safeActions:
+        res.riskLevel === "HIGH"
+          ? [
+              "किसी भी लंबित UPI कलेक्ट रिक्वेस्ट को अस्वीकार करें और UPI PIN न डालें।",
+              "छोटे लिंक (bit.ly) या APK फाइल डाउनलोड न करें।",
+              "संदिग्ध नंबर/लिंक की रिपोर्ट Sanchar Saathi Chakshu या साइबर हेल्पलाइन 1930 पर करें।",
+            ]
+          : [
+              "PIN डालने से पहले अपने UPI ऐप में दिखने वाला सही बैंक नाम जांचें।",
+              "फॉरवर्ड किए गए चैट लिंक की बजाय आधिकारिक स्टोर या वेबसाइट से पुष्टि करें।",
+            ],
+    };
+  }
+  if (lang === "mr") {
+    return {
+      ...res,
+      verdictTitle:
+        res.riskLevel === "HIGH"
+          ? "उच्च जोखमीच्या घोटाळ्याचे संकेत — पेमेंट करू नका आणि UPI PIN टाकू नका"
+          : res.riskLevel === "MEDIUM"
+          ? "सावधानता आवश्यक — पैसे पाठवण्यापूर्वी खात्री करा"
+          : "कोणतेही ज्ञात घोटाळ्याचे शब्द आढळले नाहीत (तरीही नाव तपासा)",
+      summary:
+        res.signals.length > 0
+          ? `${res.signals.length} धोक्याचे संकेत आढळले. पैसे मिळवण्यासाठी कधीही UPI PIN टाकू नका आणि AnyDesk/TeamViewer इंस्टॉल करू नका.`
+          : "स्वयंचलित तपासणीत ज्ञात घोटाळ्याचे शब्द आढळले नाहीत, तरीही UPI PIN टाकण्यापूर्वी समोरच्याचे बँक नाव तपासा.",
+      safeActions:
+        res.riskLevel === "HIGH"
+          ? [
+              "कोणतीही प्रलंबित UPI कलेक्ट रिक्वेस्ट नाकारा आणि UPI PIN टाकू नका.",
+              "संशयास्पद लहान लिंक (bit.ly) किंवा APK फाइल डाउनलोड करू नका.",
+              "संशयास्पद क्रमांक/लिंकची तक्रार Sanchar Saathi Chakshu किंवा 1930 हेल्पलाइनवर करा.",
+            ]
+          : [
+              "PIN टाकण्यापूर्वी तुमच्या UPI अॅपमध्ये दिसणारे अधिकृत बँक नाव तपासा.",
+              "फॉरवर्ड केलेल्या लिंकऐवजी अधिकृत वेबसाइटवरून खात्री करा.",
+            ],
+    };
+  }
+  return res;
+}

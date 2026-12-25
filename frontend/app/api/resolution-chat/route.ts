@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkApiRateLimit, getClientIp } from "@/lib/apiRateLimit";
 import { redactSensitiveTokens } from "@/lib/disputeAnalyzer";
-import { callServerJsonLlm } from "@/lib/serverAi";
+import { callServerJsonLlm, getResponseLanguageInstruction } from "@/lib/serverAi";
 
 const SYSTEM_PROMPT = `You are the AI Resolution Assistant for UPIResolve AI 2.0 (PayRakshak).
 Answer user questions about UPI disputes, failed transactions, duplicate debits, pending statuses, and complaint filing in India.
@@ -140,14 +140,33 @@ export async function POST(req: NextRequest) {
         ? `User profile preferences: Issuing Bank=${pBank || "unspecified"}, UPI App=${pPsp || "unspecified"}. Tailor the Bank-Specific Policy Note accordingly.`
         : "";
 
+    const lang = typeof body?.lang === "string" ? body.lang : "en";
     const fb = fallbackResolutionAnswer(cleanQ);
     if (pBank || pPsp) {
       fb.bankSpecificNote = `For ${[pPsp, pBank].filter(Boolean).join(" / ")}: open the transaction detail screen inside ${
         pPsp || "your UPI app"
       } to raise an in-app ticket with your RRN, or contact ${pBank || "your issuing bank"}'s official UPI grievance cell if T+1 has elapsed.`;
     }
+    if (lang === "hi") {
+      fb.answer =
+        "यदि UPI से पैसे कटने के बाद भुगतान विफल या लंबित दिखता है, तो तुरंत दोबारा भुगतान न करें। अपने बैंक स्टेटमेंट और 12-अंकीय RRN की जांच करें।";
+      fb.generalGuidance =
+        "RBI / NPCI नियमों के अनुसार विफल UPI डेबिट (क्रेडिट के बिना) का ऑटो-रिवर्सल T+1 कार्य दिवस के भीतर होना चाहिए; देरी पर ₹100/दिन मुआवज़ा नियम लागू हो सकता है।";
+      fb.bankSpecificNote = `${
+        pBank || "आपका बैंक"
+      } और ${pPsp || "आपका UPI ऐप"} अपनी आंतरिक नीतियों के अनुसार RRN सत्यापन और नोडल शिकायत निपटान समय तय करते हैं।`;
+    } else if (lang === "mr") {
+      fb.answer =
+        "जर UPI मधून पैसे वजा झाल्यानंतर व्यवहार अयशस्वी किंवा प्रलंबित दिसत असेल, तर लगेच पुन्हा पेमेंट करू नका. तुमचे बँक स्टेटमेंट आणि 12-अंकी RRN तपासा.";
+      fb.generalGuidance =
+        "RBI / NPCI नियमांनुसार अयशस्वी UPI डेबिट (क्रेडिटशिवाय) T+1 दिवसांत आपोआप परत होणे आवश्यक आहे; विलंबासाठी ₹100/दिवस भरपाई नियम लागू होऊ शकतो.";
+      fb.bankSpecificNote = `${
+        pBank || "तुमची बँक"
+      } आणि ${pPsp || "तुमचे UPI अॅप"} यांच्या अंतर्गत धोरणानुसार RRN पडताळणी व तक्रार निवारण कालावधी ठरतो.`;
+    }
 
     const promptParts = [
+      getResponseLanguageInstruction(lang),
       profileLine,
       historyBlock ? `Prior conversation:\n${historyBlock}` : "",
       `Question about UPI disputes:\n"${cleanQ}"`,

@@ -30,7 +30,7 @@ export default function ResolutionAssistantView({
 }: {
   userProfile?: UserProfileData;
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([
@@ -63,6 +63,7 @@ export default function ResolutionAssistantView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: clean,
+          lang,
           history: turns.map((t) => ({ question: t.question, answer: t.answer })),
           profileContext: userProfile
             ? {

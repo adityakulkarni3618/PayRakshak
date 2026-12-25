@@ -9,6 +9,19 @@ export type LlmResult = {
   data: any;
 };
 
+export function getResponseLanguageInstruction(lang?: string): string {
+  if (lang === "hi") {
+    return "Language requirement: Write all natural-language descriptive fields (such as summary, explanations, problemSummary, transactionStatus, suggestedAction, nextSteps, safeActions, answer, generalGuidance, bankSpecificNote) in clear Hindi (Devanagari script). Keep JSON keys and enum codes (e.g. FAILED_TRANSACTION, HIGH, MEDIUM, LOW, ADVISORY_ONLY) in English.";
+  }
+  if (lang === "mr") {
+    return "Language requirement: Write all natural-language descriptive fields (such as summary, explanations, problemSummary, transactionStatus, suggestedAction, nextSteps, safeActions, answer, generalGuidance, bankSpecificNote) in clear Marathi (Devanagari script). Keep JSON keys and enum codes (e.g. FAILED_TRANSACTION, HIGH, MEDIUM, LOW, ADVISORY_ONLY) in English.";
+  }
+  if (lang === "bn") {
+    return "Language requirement: Write all natural-language descriptive fields in clear Bengali. Keep JSON keys and enum codes in English.";
+  }
+  return "Language requirement: Write all descriptive fields in clear English.";
+}
+
 export async function callServerJsonLlm(
   systemPrompt: string,
   userPrompt: string

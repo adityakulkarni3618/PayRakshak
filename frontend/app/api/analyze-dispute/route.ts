@@ -4,10 +4,11 @@ import {
   analyzeDisputeLocally,
   DisputeAnalysisResult,
   formatComplaintText,
+  localizeDisputeResult,
   redactSensitiveTokens,
   RiskLevel,
 } from "@/lib/disputeAnalyzer";
-import { callServerJsonLlm } from "@/lib/serverAi";
+import { callServerJsonLlm, getResponseLanguageInstruction } from "@/lib/serverAi";
 
 const SYSTEM_PROMPT = `You are UPIResolve AI 2.0 (PayRakshak), an advisory-only Indian UPI financial dispute copilot.
 Rules:
@@ -156,14 +157,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const lang = typeof body?.lang === "string" ? body.lang : "en";
     const sanitizedText = redactSensitiveTokens(rawText.slice(0, 2000));
-    const fallback = analyzeDisputeLocally(sanitizedText, {
+    const baseFallback = analyzeDisputeLocally(sanitizedText, {
       amount: typeof body?.amount === "string" ? body.amount : undefined,
       counterparty: typeof body?.counterparty === "string" ? body.counterparty : undefined,
       ref: typeof body?.ref === "string" ? body.ref : undefined,
     });
+    const fallback = localizeDisputeResult(baseFallback, lang);
 
-    const userPrompt = `Analyze this UPI financial dispute description:\n"${sanitizedText}"\nExtracted metadata: amount=${fallback.extracted.amount || "unknown"}, ref=${fallback.extracted.ref || "unknown"}, counterparty=${fallback.extracted.counterparty || "unknown"}.`;
+    const userPrompt = `${getResponseLanguageInstruction(lang)}\n\nAnalyze this UPI financial dispute description:\n"${sanitizedText}"\nExtracted metadata: amount=${fallback.extracted.amount || "unknown"}, ref=${fallback.extracted.ref || "unknown"}, counterparty=${fallback.extracted.counterparty || "unknown"}.`;
 
     const llm = await callServerJsonLlm(SYSTEM_PROMPT, userPrompt);
     if (llm) {

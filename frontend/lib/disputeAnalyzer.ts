@@ -432,3 +432,78 @@ export function analyzeDisputeLocally(
       "Advisory only: AI assists with categorization, explanation, and complaint drafting. It never executes refunds or alters transaction status.",
   };
 }
+
+const CAT_LABELS_HI: Record<string, string> = {
+  FAILED_TRANSACTION: "विफल UPI लेन-देन",
+  DUPLICATE_PAYMENT: "दोहरा UPI भुगतान",
+  UNAUTHORIZED_TRANSACTION: "अनधिकृत / संदिग्ध लेन-देन",
+  INCORRECT_AMOUNT: "गलत राशि डेबिट",
+  MERCHANT_NON_DELIVERY: "मर्चेंट द्वारा डिलीवरी न होना",
+  REFUND_DELAY: "रिफंड में देरी",
+  PENDING_TRANSACTION: "लंबित UPI लेन-देन",
+};
+
+const CAT_LABELS_MR: Record<string, string> = {
+  FAILED_TRANSACTION: "अयशस्वी UPI व्यवहार",
+  DUPLICATE_PAYMENT: "दुहेरी UPI पेमेंट कपात",
+  UNAUTHORIZED_TRANSACTION: "अनधिकृत / संशयास्पद व्यवहार",
+  INCORRECT_AMOUNT: "चुकीची रक्कम वजा",
+  MERCHANT_NON_DELIVERY: "विक्रेत्याकडून वस्तू/सेवा न मिळणे",
+  REFUND_DELAY: "परतावा (रिफंड) विलंब",
+  PENDING_TRANSACTION: "प्रलंबित UPI व्यवहार",
+};
+
+export function localizeDisputeResult(
+  res: DisputeAnalysisResult,
+  lang?: string
+): DisputeAnalysisResult {
+  if (lang === "hi") {
+    return {
+      ...res,
+      complaintCategory: CAT_LABELS_HI[res.categoryCode] || res.complaintCategory,
+      transactionStatus: "सत्यापन आवश्यक (बैंक/NPCI जांच)",
+      suggestedAction: "भुगतान प्रदाता / बैंक के साथ लेन-देन स्थिति की जांच करें",
+      problemSummary:
+        res.categoryCode === "DUPLICATE_PAYMENT"
+          ? "एक ही भुगतान के लिए दो बार राशि कटी"
+          : res.categoryCode === "UNAUTHORIZED_TRANSACTION"
+          ? "अनधिकृत UPI डेबिट की रिपोर्ट"
+          : "खाते से राशि कटी, प्राप्तकर्ता को क्रेडिट नहीं मिली",
+      classificationReasoning:
+        "आपकी समस्या के विवरण से संकेत मिलता है कि खाते से पैसे कटे हैं लेकिन अंतिम क्रेडिट या निपटान की पुष्टि नहीं हुई है — इसके लिए RRN और NPCI स्विच सत्यापन आवश्यक है।",
+      nextSteps: [
+        "अपने UPI ऐप में अंतिम स्थिति जांचें (पुष्टि होने तक दोबारा भुगतान न करें)।",
+        "यदि स्विच विफल हुआ है तो RBI के T+1 (24–48 घंटे) ऑटो-रिवर्सल समय की प्रतीक्षा करें।",
+        "T+1 कार्य दिवस के बाद भी पैसे वापस न आएं तो 12-अंकीय RRN के साथ बैंक शिकायत दर्ज करें।",
+        "T+5 दिनों से अधिक विलंब पर RBI लोकपाल (cms.rbi.org.in) में शिकायत बढ़ाएं।",
+      ],
+      advisoryNotice:
+        "केवल सलाह के लिए: AI वर्गीकरण, व्याख्या और शिकायत प्रारूप में मदद करता है। यह स्वतः रिफंड नहीं करता।",
+    };
+  }
+  if (lang === "mr") {
+    return {
+      ...res,
+      complaintCategory: CAT_LABELS_MR[res.categoryCode] || res.complaintCategory,
+      transactionStatus: "पडताळणी आवश्यक (बँक/NPCI तपासणी)",
+      suggestedAction: "पेमेंट प्रदात्याकडे / बँकेकडे व्यवहाराची स्थिती तपासा",
+      problemSummary:
+        res.categoryCode === "DUPLICATE_PAYMENT"
+          ? "एकाच व्यवहारासाठी दोनदा रक्कम वजा झाली"
+          : res.categoryCode === "UNAUTHORIZED_TRANSACTION"
+          ? "अनधिकृत UPI डेबिटची तक्रार"
+          : "खात्यातून रक्कम वजा झाली, पण समोरच्याला मिळाली नाही",
+      classificationReasoning:
+        "तुमच्या वर्णनावरून असे दिसते की खात्यातून रक्कम वजा झाली आहे, परंतु अंतिम क्रेडिटची पुष्टी झालेली नाही — यासाठी 12-अंकी RRN आणि NPCI स्विच तपासणी आवश्यक आहे.",
+      nextSteps: [
+        "तुमच्या UPI अॅपमध्ये अंतिम स्थिती तपासा (पुष्टी होईपर्यंत पुन्हा पेमेंट करू नका).",
+        "जर स्विच अयशस्वी झाला असेल तर RBI च्या T+1 (24–48 तास) ऑटो-रिव्हर्सल कालावधीची प्रतीक्षा करा.",
+        "T+1 दिवसांनंतरही पैसे परत न आल्यास 12-अंकी RRN सह बँकेत तक्रार नोंदवा.",
+        "T+5 दिवसांपेक्षा जास्त विलंब झाल्यास RBI लोकपाल (cms.rbi.org.in) कडे तक्रार करा.",
+      ],
+      advisoryNotice:
+        "फक्त सल्ल्यासाठी: AI वर्गीकरण, स्पष्टीकरण आणि तक्रार मसुद्यात मदत करते. ते स्वतःहून पैसे परत करत नाही.",
+    };
+  }
+  return res;
+}

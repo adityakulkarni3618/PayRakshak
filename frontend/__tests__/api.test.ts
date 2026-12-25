@@ -1,6 +1,10 @@
 import { describe, it, expect } from "vitest";
 import { fmtDate, money, pretty } from "../lib/api";
-import { analyzeDisputeLocally, redactSensitiveTokens } from "../lib/disputeAnalyzer";
+import {
+  analyzeDisputeLocally,
+  localizeDisputeResult,
+  redactSensitiveTokens,
+} from "../lib/disputeAnalyzer";
 import {
   detectRecurringAutopayPatterns,
   exportNormalizedCsv,
@@ -9,7 +13,11 @@ import {
   SAMPLE_INDIAN_BANK_CSV,
   SAMPLE_STATEMENT_CSV,
 } from "../lib/consistencyRules";
-import { analyzeScamRiskLocally, parseUpiDeepLink } from "../lib/scamShield";
+import {
+  analyzeScamRiskLocally,
+  localizeScamResult,
+  parseUpiDeepLink,
+} from "../lib/scamShield";
 import { calculateNpciTimeline } from "../lib/tatCalculator";
 import { checkApiRateLimit } from "../lib/apiRateLimit";
 import {
@@ -175,5 +183,27 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
     const qr = parseUpiDeepLink("upi://pay?pa=store@okaxis&pn=Store&am=1250&tn=Bill1");
     expect(qr?.pa).toBe("store@okaxis");
     expect(qr?.am).toBe("1250");
+  });
+
+  it("localizes dispute and scam outputs into Hindi and Marathi while keeping ADVISORY_ONLY", () => {
+    const baseDispute = analyzeDisputeLocally("I transferred ₹5,000 through UPI, amount debited but receiver not credited");
+    const hiDispute = localizeDisputeResult(baseDispute, "hi");
+    const mrDispute = localizeDisputeResult(baseDispute, "mr");
+
+    expect(hiDispute.executionMode).toBe("ADVISORY_ONLY");
+    expect(mrDispute.executionMode).toBe("ADVISORY_ONLY");
+    expect(hiDispute.complaintCategory).not.toBe(baseDispute.complaintCategory);
+    expect(mrDispute.complaintCategory).not.toBe(baseDispute.complaintCategory);
+    expect(hiDispute.nextSteps.length).toBeGreaterThan(0);
+    expect(mrDispute.nextSteps.length).toBeGreaterThan(0);
+
+    const baseScam = analyzeScamRiskLocally("Enter UPI PIN to receive ₹2,000 refund");
+    const hiScam = localizeScamResult(baseScam, "hi");
+    const mrScam = localizeScamResult(baseScam, "mr");
+
+    expect(hiScam.executionMode).toBe("ADVISORY_ONLY");
+    expect(mrScam.executionMode).toBe("ADVISORY_ONLY");
+    expect(hiScam.verdictTitle).not.toBe(baseScam.verdictTitle);
+    expect(mrScam.verdictTitle).not.toBe(baseScam.verdictTitle);
   });
 });

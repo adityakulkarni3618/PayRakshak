@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { checkApiRateLimit, getClientIp } from "@/lib/apiRateLimit";
 import { redactSensitiveTokens } from "@/lib/disputeAnalyzer";
-import { analyzeScamRiskLocally, ScamCheckResult } from "@/lib/scamShield";
-import { callServerJsonLlm } from "@/lib/serverAi";
+import { analyzeScamRiskLocally, localizeScamResult, ScamCheckResult } from "@/lib/scamShield";
+import { callServerJsonLlm, getResponseLanguageInstruction } from "@/lib/serverAi";
 
 const SCAM_SYSTEM = `You are the Pre-Payment UPI Scam Shield for PayRakshak (UPIResolve AI).
 A user pasted a suspicious SMS, WhatsApp message, VPA handle, or upi://pay QR link BEFORE paying.
@@ -36,10 +36,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const lang = typeof body?.lang === "string" ? body.lang : "en";
     const sanitized = redactSensitiveTokens(raw.slice(0, 2000));
-    const local: ScamCheckResult = analyzeScamRiskLocally(sanitized);
+    const local: ScamCheckResult = localizeScamResult(analyzeScamRiskLocally(sanitized), lang);
 
-    const prompt = `Message / QR / VPA to evaluate:\n"${sanitized}"\nDeterministic signals found (${local.riskLevel}, score=${local.riskScore}):\n${local.signals
+    const prompt = `${getResponseLanguageInstruction(lang)}\n\nMessage / QR / VPA to evaluate:\n"${sanitized}"\nDeterministic signals found (${local.riskLevel}, score=${local.riskScore}):\n${local.signals
       .map((s) => `- [${s.code}] (${s.severity}): ${s.explanation}`)
       .join("\n") || "None"}`;
 

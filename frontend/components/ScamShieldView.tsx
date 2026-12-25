@@ -30,7 +30,7 @@ function badgeClass(level: ScamCheckResult["riskLevel"]) {
 }
 
 export default function ScamShieldView() {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [input, setInput] = useState(SCAM_PRESETS[0].text);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +48,7 @@ export default function ScamShieldView() {
       const res = await fetch("/api/scam-check", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: clean }),
+        body: JSON.stringify({ text: clean, lang }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Scam check failed.");
@@ -61,8 +61,9 @@ export default function ScamShieldView() {
   }
 
   useEffect(() => {
-    runCheck(SCAM_PRESETS[0].text);
-  }, []);
+    runCheck(input || SCAM_PRESETS[0].text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   return (
     <div className="space-y-6">
