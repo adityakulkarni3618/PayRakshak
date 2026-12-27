@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import AppleOtpVerify from "@/components/AppleOtpVerify";
+import { FaceIdPhoneShowcase } from "@/components/FaceIdVault";
 import {
   ButtonToProgress,
   HoldToConfirm,
@@ -83,6 +84,9 @@ export default function SecurityUiShowcase() {
           )}
         </div>
       </div>
+
+      {/* Apple-Style Face ID Wireframe Scan & Swirling Wave Transition */}
+      <FaceIdPhoneShowcase />
 
       {/* 10 Signature Micro-Interactions Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
