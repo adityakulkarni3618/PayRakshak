@@ -254,7 +254,7 @@ export default function AppleOtpVerify({
       : "border-neutral-300 dark:border-neutral-700";
 
   return (
-    <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-6 sm:p-8 text-neutral-900 dark:text-neutral-100 shadow-sm">
+    <div className="rounded-2xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 p-4 sm:p-8 text-neutral-900 dark:text-neutral-100 shadow-sm">
       <div className="max-w-sm mx-auto text-center space-y-5">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
@@ -306,14 +306,14 @@ export default function AppleOtpVerify({
             <div
               ref={leftHalfRef}
               style={{ transformOrigin: "right center" }}
-              className={`flex items-center rounded-l-xl border border-r-0 px-2.5 py-2 bg-neutral-50 dark:bg-neutral-900 transition-colors ${borderTone}`}
+              className={`flex items-center rounded-l-xl border border-r-0 px-1.5 sm:px-2.5 py-2 bg-neutral-50 dark:bg-neutral-900 transition-colors ${borderTone}`}
             >
               {leftDigits.map((d, idx) => {
                 const isActiveSlot = focused && digits.length === idx && status === "idle";
                 return (
                   <div
                     key={idx}
-                    className={`w-8 sm:w-9 h-10 flex items-center justify-center font-mono text-xl font-semibold tabular-nums rounded-md transition-colors ${
+                    className={`w-7 sm:w-9 h-10 flex items-center justify-center font-mono text-lg sm:text-xl font-semibold tabular-nums rounded-md transition-colors ${
                       status === "error"
                         ? "text-rose-600 dark:text-rose-400"
                         : isActiveSlot
@@ -350,7 +350,7 @@ export default function AppleOtpVerify({
             <div
               ref={rightHalfRef}
               style={{ transformOrigin: "left center" }}
-              className={`flex items-center rounded-r-xl border border-l-0 px-2.5 py-2 bg-neutral-50 dark:bg-neutral-900 transition-colors ${borderTone}`}
+              className={`flex items-center rounded-r-xl border border-l-0 px-1.5 sm:px-2.5 py-2 bg-neutral-50 dark:bg-neutral-900 transition-colors ${borderTone}`}
             >
               {rightDigits.map((d, idx) => {
                 const globalIdx = idx + 3;
@@ -358,7 +358,7 @@ export default function AppleOtpVerify({
                 return (
                   <div
                     key={idx}
-                    className={`w-8 sm:w-9 h-10 flex items-center justify-center font-mono text-xl font-semibold tabular-nums rounded-md transition-colors ${
+                    className={`w-7 sm:w-9 h-10 flex items-center justify-center font-mono text-lg sm:text-xl font-semibold tabular-nums rounded-md transition-colors ${
                       status === "error"
                         ? "text-rose-600 dark:text-rose-400"
                         : isActiveSlot

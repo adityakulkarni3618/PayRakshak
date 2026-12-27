@@ -128,7 +128,7 @@ export default function VoiceComplaintInput({
         </button>
       </div>
       {statusMsg && (
-        <span className="text-[11px] text-slate-500 dark:text-slate-400 max-w-[260px] truncate">
+        <span className="text-[11px] text-slate-500 dark:text-slate-400 max-w-full sm:max-w-[260px] truncate">
           {statusMsg}
         </span>
       )}

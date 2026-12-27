@@ -17,9 +17,9 @@ function Body() {
     <div className="space-y-4">
       <h1 className="font-display text-3xl">Case queue</h1>
       <div className="flex flex-wrap gap-2">
-        <input className="input max-w-xs" placeholder="Search case ID" aria-label="Search" value={f.q} onChange={(e) => set("q", e.target.value)} />
-        <select className="input max-w-[12rem]" aria-label="Status" value={f.status} onChange={(e) => set("status", e.target.value)}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select>
-        <select className="input max-w-[14rem]" aria-label="Category" value={f.category} onChange={(e) => set("category", e.target.value)}><option value="">All categories</option>{["UNAUTHORIZED_TRANSACTION", "FAILED_TRANSACTION", "DUPLICATE_PAYMENT", "INCORRECT_AMOUNT", "MERCHANT_NON_DELIVERY", "REFUND_DELAY", "PENDING_TRANSACTION", "OTHER"].map((c) => <option key={c} value={c}>{pretty(c)}</option>)}</select>
+        <input className="input w-full sm:max-w-xs" placeholder="Search case ID" aria-label="Search" value={f.q} onChange={(e) => set("q", e.target.value)} />
+        <select className="input w-full sm:max-w-[12rem]" aria-label="Status" value={f.status} onChange={(e) => set("status", e.target.value)}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s} value={s}>{pretty(s)}</option>)}</select>
+        <select className="input w-full sm:max-w-[14rem]" aria-label="Category" value={f.category} onChange={(e) => set("category", e.target.value)}><option value="">All categories</option>{["UNAUTHORIZED_TRANSACTION", "FAILED_TRANSACTION", "DUPLICATE_PAYMENT", "INCORRECT_AMOUNT", "MERCHANT_NON_DELIVERY", "REFUND_DELAY", "PENDING_TRANSACTION", "OTHER"].map((c) => <option key={c} value={c}>{pretty(c)}</option>)}</select>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!f.mine} onChange={(e) => set("mine", e.target.checked ? "true" : "")} /> Assigned to me</label>
       </div>
       {error && <Notice>{error}</Notice>}

@@ -194,15 +194,15 @@ export default function SaaSWorkspace() {
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Utility Header */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#0B0F17]/90 backdrop-blur-md px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        {/* Top Utility Header (mobile-first flex wrap for 360px+) */}
+        <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800/80 bg-white/90 dark:bg-[#0B0F17]/90 backdrop-blur-md px-3 sm:px-6 lg:px-8 min-h-[3.5rem] py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
             <div className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white truncate">
-              UPIResolve AI 2.0 — <span className="text-sky-600 dark:text-sky-400">{t("ws.tagline")}</span>
+              UPIResolve AI 2.0 <span className="hidden sm:inline text-sky-600 dark:text-sky-400">— {t("ws.tagline")}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
             <LangToggle />
             <ThemeToggle />
             <Link
@@ -241,7 +241,7 @@ export default function SaaSWorkspace() {
                 </div>
 
                 {/* Hybrid Pipeline Visual */}
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 pt-2 text-xs">
                   {[
                     ["1. Traditional ML", "7-Class TF-IDF Classifier"],
                     ["2. Consistency Engine", "Rules R001–R015"],

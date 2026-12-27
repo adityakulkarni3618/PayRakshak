@@ -139,7 +139,7 @@ export default function TransactionIntelView() {
       </div>
 
       {/* GLIB-inspired Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="card-3d p-4">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Records</div>
           <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{allTxns.length}</div>
@@ -249,7 +249,7 @@ export default function TransactionIntelView() {
           <h3 className="text-sm font-bold text-slate-900 dark:text-white">
             Or Add a Transaction Manually
           </h3>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <input
               className="input-3d text-xs"
               placeholder="Amount (₹) e.g. 5000"

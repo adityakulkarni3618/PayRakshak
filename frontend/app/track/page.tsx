@@ -146,7 +146,7 @@ export default function TrackCase() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#0B0F17] flex flex-col transition-colors duration-200">
       {/* Header */}
-      <header className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0B0F17]">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-4 border-b border-slate-200 dark:border-slate-800/80 bg-white dark:bg-[#0B0F17]">
         <Link href="/" className="flex items-center gap-2.5">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white font-bold shadow-sm">
             <svg width={16} height={16} fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -155,13 +155,13 @@ export default function TrackCase() {
           </div>
           <span className="font-semibold text-base text-slate-900 dark:text-white">PayRakshak</span>
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <LangToggle />
           <ThemeToggle />
         </div>
       </header>
 
-      <main className="flex flex-1 flex-col items-center px-4 py-16">
+      <main className="flex flex-1 flex-col items-center px-4 py-10 sm:py-16">
         <div className="w-full max-w-xl">
           <div className="text-center mb-10">
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-full bg-sky-100 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 mb-4">
@@ -175,8 +175,8 @@ export default function TrackCase() {
             </p>
           </div>
 
-          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm space-y-3">
-            <form onSubmit={lookup} className="flex gap-2">
+          <div className="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-6 shadow-sm space-y-3">
+            <form onSubmit={lookup} className="flex flex-col sm:flex-row gap-2">
               <input
                 id="track-case-input"
                 className="input flex-1"
@@ -231,7 +231,7 @@ export default function TrackCase() {
                 <Badge v={result.status} />
               </div>
 
-              <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Category</p>
                   <p className="font-medium text-slate-800 dark:text-slate-200">{result.category.replace(/_/g, " ")}</p>
