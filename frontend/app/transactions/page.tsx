@@ -55,10 +55,10 @@ function Body() {
       <h1 className="font-display text-3xl">Transactions</h1>
       <Importer done={reload} />
       <div className="flex flex-wrap gap-2">
-        <input className="input max-w-xs" placeholder="Search reference or counterparty" aria-label="Search" value={f.q} onChange={(e) => { setPage(1); setF({ ...f, q: e.target.value }); }} />
-        <select className="input max-w-[10rem]" aria-label="Status" value={f.status} onChange={(e) => { setPage(1); setF({ ...f, status: e.target.value }); }}>
+        <input className="input w-full sm:max-w-xs" placeholder="Search reference or counterparty" aria-label="Search" value={f.q} onChange={(e) => { setPage(1); setF({ ...f, q: e.target.value }); }} />
+        <select className="input w-full sm:max-w-[10rem]" aria-label="Status" value={f.status} onChange={(e) => { setPage(1); setF({ ...f, status: e.target.value }); }}>
           <option value="">All statuses</option>{["SUCCESS", "PENDING", "FAILED", "REVERSED"].map((s) => <option key={s}>{s}</option>)}</select>
-        <select className="input max-w-[10rem]" aria-label="Direction" value={f.direction} onChange={(e) => { setPage(1); setF({ ...f, direction: e.target.value }); }}>
+        <select className="input w-full sm:max-w-[10rem]" aria-label="Direction" value={f.direction} onChange={(e) => { setPage(1); setF({ ...f, direction: e.target.value }); }}>
           <option value="">Sent & received</option><option>SENT</option><option>RECEIVED</option></select>
       </div>
       {error && <Notice>{error}</Notice>}

@@ -49,16 +49,16 @@ export default function Shell({ children, roles }: { children: React.ReactNode; 
   return (
     <UserCtx.Provider value={user}>
       <div className="min-h-screen bg-slate-50 dark:bg-[#0A0E17] text-slate-900 dark:text-[#E2E8F0] md:flex transition-colors duration-200">
-        {/* Mobile Header */}
-        <header className="flex items-center justify-between border-b border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A]/90 backdrop-blur-md px-4 py-3 text-slate-900 dark:text-white md:hidden">
-          <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-sky-600 text-xs font-bold text-white">PR</div>
-            <span className="font-bold text-base tracking-tight">PayRakshak</span>
+        {/* Mobile Header (wraps gracefully on 360px devices) */}
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A]/90 backdrop-blur-md px-3 sm:px-4 py-3 text-slate-900 dark:text-white md:hidden">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-sky-600 text-xs font-bold text-white">PR</div>
+            <span className="font-bold text-base tracking-tight truncate">PayRakshak</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <LangToggle />
             <ThemeToggle />
-            <button className="btn-3d-secondary px-3 py-1 text-xs" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button className="btn-3d-secondary px-2.5 py-1 text-xs" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? "Close" : "Menu"}
             </button>
           </div>
@@ -67,21 +67,23 @@ export default function Shell({ children, roles }: { children: React.ReactNode; 
         {/* Sidebar */}
         <aside className={`${open ? "block" : "hidden"} border-r border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F172A]/95 backdrop-blur-xl md:block md:w-64 md:shrink-0 flex flex-col justify-between transition-colors duration-200`}>
           <div>
-            <div className="hidden px-6 py-6 md:flex items-center justify-between border-b border-slate-200 dark:border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-600 text-white font-bold shadow-md">
-                  <svg width={16} height={16} style={{ width: "16px", height: "16px" }} className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                  </svg>
+            <div className="hidden px-5 py-5 md:flex flex-col gap-3 border-b border-slate-200 dark:border-white/10">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white font-bold shadow-md">
+                    <svg width={16} height={16} style={{ width: "16px", height: "16px" }} className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="font-bold text-base text-slate-900 dark:text-white tracking-tight leading-tight truncate">PayRakshak</h2>
+                    <span className="text-[11px] text-sky-600 dark:text-[#00F0FF] font-mono tracking-wider">UPIResolve AI</span>
+                  </div>
                 </div>
-                <div>
-                  <h2 className="font-bold text-base text-slate-900 dark:text-white tracking-tight leading-tight">PayRakshak</h2>
-                  <span className="text-[11px] text-sky-600 dark:text-[#00F0FF] font-mono tracking-wider">UPIResolve AI</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <LangToggle />
                 <ThemeToggle />
+              </div>
+              <div className="flex items-center justify-between">
+                <LangToggle />
               </div>
             </div>
 

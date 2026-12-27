@@ -3,6 +3,13 @@
 @tailwind utilities;
 
 @layer base {
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+  html, body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
   body {
     font-family: 'Outfit', 'Inter', system-ui, sans-serif;
   }
@@ -46,7 +53,7 @@
   }
 
   .card {
-    @apply card-3d p-6;
+    @apply card-3d p-4 sm:p-6;
   }
   .btn {
     @apply btn-3d-secondary;
