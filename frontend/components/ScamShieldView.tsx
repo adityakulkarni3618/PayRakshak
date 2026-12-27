@@ -170,7 +170,7 @@ export default function ScamShieldView() {
                 <div className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
                   Decoded QR / upi://pay Deep-Link Parameters
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                     <div className="text-slate-500">Payee VPA (pa)</div>
                     <div className="font-mono font-bold text-slate-900 dark:text-white truncate">{result.parsedUri.pa || "—"}</div>

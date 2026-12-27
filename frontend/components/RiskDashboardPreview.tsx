@@ -196,7 +196,7 @@ export default function RiskDashboardPreview({
       </div>
 
       {/* 4 KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="card-3d p-4">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Transaction Anomalies</div>
           <div className="mt-1 text-2xl font-bold text-rose-600 dark:text-rose-400">
@@ -391,7 +391,7 @@ export default function RiskDashboardPreview({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
                 <div className="text-slate-500 dark:text-slate-400">Amount</div>
                 <div className="font-bold text-slate-900 dark:text-white mt-0.5">

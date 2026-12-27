@@ -80,7 +80,7 @@ function Body() {
       {isFirstTime && <OnboardingBanner />}
 
       {/* Stats */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
         {stats.map(([l, v]) => (
           <div key={l} className="card">
             <p className={`text-3xl font-medium ${v > 0 && l === "Need your input" ? "text-amber-600 dark:text-amber-400" : ""}`}>
