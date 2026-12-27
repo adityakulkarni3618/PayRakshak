@@ -57,7 +57,7 @@ export default function CopilotView({
   onSendToGenerator: (analysis: DisputeAnalysisResult, rawText: string) => void;
   onAnalysisComplete?: (analysis: DisputeAnalysisResult) => void;
 }) {
-  const { lang, t } = useLang();
+  const { t } = useLang();
   const [text, setText] = useState(COPILOT_PRESETS[0].text);
   const [loading, setLoading] = useState(false);
   const [scanningReceipt, setScanningReceipt] = useState(false);
@@ -136,7 +136,7 @@ export default function CopilotView({
       const res = await fetch("/api/analyze-dispute", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: clean, lang }),
+        body: JSON.stringify({ text: clean }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Analysis failed.");
@@ -163,9 +163,9 @@ export default function CopilotView({
 
   useEffect(() => {
     setHistory(loadCopilotHistory());
-    analyze(text || COPILOT_PRESETS[0].text);
+    analyze(COPILOT_PRESETS[0].text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
+  }, []);
 
   useEffect(() => {
     if (externalPrompt?.text) {
