@@ -262,28 +262,28 @@ export default function SaaSWorkspace() {
                 {[
                   {
                     id: "copilot" as SectionId,
-                    title: "1. AI Financial Dispute Copilot",
-                    desc: "Describe a payment issue in plain language and get structured categorization, priority, and reasoning.",
+                    title: t("ws.card1.title"),
+                    desc: t("ws.card1.desc"),
                   },
                   {
                     id: "analyzer" as SectionId,
-                    title: "2. AI Transaction Intelligence",
-                    desc: "Upload a CSV statement or inspect entries with deterministic rules + AI plain-English explanations.",
+                    title: t("ws.card2.title"),
+                    desc: t("ws.card2.desc"),
                   },
                   {
                     id: "generator" as SectionId,
-                    title: "3. AI Complaint Generator",
-                    desc: "Auto-draft editable banking complaints with subject, resolution goal, and evidence checklist.",
+                    title: t("ws.card3.title"),
+                    desc: t("ws.card3.desc"),
                   },
                   {
                     id: "assistant" as SectionId,
-                    title: "4. AI Resolution Assistant",
-                    desc: "Conversational Q&A separating general NPCI/RBI guidelines from bank-specific policies.",
+                    title: t("ws.card4.title"),
+                    desc: t("ws.card4.desc"),
                   },
                   {
                     id: "risk" as SectionId,
-                    title: "5. AI Financial Risk Insights",
-                    desc: "Synthetic anomaly dashboard with duplicate RRN warnings, category charts, and risk gauges.",
+                    title: t("ws.card5.title"),
+                    desc: t("ws.card5.desc"),
                   },
                 ].map((card) => (
                   <VelocityTilt key={card.id} maxDeg={4}>
