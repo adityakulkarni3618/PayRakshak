@@ -22,6 +22,11 @@ import { calculateNpciTimeline } from "../lib/tatCalculator";
 import { checkApiRateLimit } from "../lib/apiRateLimit";
 import { parseJsonResponse } from "../lib/serverAi";
 import {
+  buildEscalationDraftForCase,
+  buildWrongTransferRecallDraft,
+  sanitizeVaultCaseInput,
+} from "../lib/localCaseVault";
+import {
   DEFAULT_PROFILE,
   formatProfileContextLine,
   isValidUpiVpa,
@@ -212,5 +217,37 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
     expect(parseJsonResponse('{"ok":true,"n":1}')).toEqual({ ok: true, n: 1 });
     expect(parseJsonResponse('```json\n{"category":"FAILED"}\n```')).toEqual({ category: "FAILED" });
     expect(parseJsonResponse("not json")).toBeNull();
+  });
+
+  it("sanitizes vault case inputs and generates escalation & mistaken-transfer recall drafts", () => {
+    const cleanCase = sanitizeVaultCaseInput({
+      title: "Failed payment PIN 445566 OTP 991122",
+      rrn: "635492018472",
+      amountInr: "₹5,000",
+      bankName: "HDFC Bank",
+      pspApp: "Google Pay",
+      category: "FAILED_TRANSACTION",
+      txnDate: "2026-12-01",
+      stage: "PSP_RAISED",
+      notes: "Asked for upi pin 123456 in SMS",
+    });
+    expect(cleanCase.notes).not.toContain("123456");
+    expect(cleanCase.amountInr).toBe("5000");
+
+    const esc = buildEscalationDraftForCase(cleanCase, new Date("2026-12-10T10:00:00Z"));
+    expect(esc.subject).toContain("635492018472");
+    expect(esc.problemDescription).toContain("DPSS.CO.PD");
+
+    const recall = buildWrongTransferRecallDraft({
+      amountInr: "3500",
+      rrn: "635519204411",
+      txnDate: "2026-12-20",
+      intendedVpa: "ramesh.kirana@okaxis",
+      wrongVpa: "ramesh.kiran@okaxis",
+      issuingBank: "SBI",
+    });
+    expect(recall.subject).toContain("Mistaken UPI Credit Recall");
+    expect(recall.expectedResolution).toContain("ADVISORY_ONLY");
+    expect(recall.problemDescription).toContain("635519204411");
   });
 });
