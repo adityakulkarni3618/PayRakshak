@@ -15,6 +15,36 @@ export default function CaseView({ caseId, staff, role }: { caseId: string; staf
   const [msg, setMsg] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [brief, setBrief] = useState<any>(null);
   const [briefBusy, setBriefBusy] = useState(false);
+  const [providerCheck, setProviderCheck] = useState<any>(null);
+  const [providerBusy, setProviderBusy] = useState(false);
+
+  const TRIAGE_MACROS = [
+    {
+      label: "EN · Request RRN & Mini-Statement",
+      text: "Please share your 12-digit UPI RRN screenshot and issuing bank mini-statement PDF showing the debit without reversal credit. Never share your UPI PIN or OTP.",
+    },
+    {
+      label: "HI · RRN व बैंक स्टेटमेंट अनुरोध",
+      text: "कृपया 12 अंकों का UPI RRN स्क्रीनशॉट और बैंक मिनी-स्टेटमेंट साझा करें ताकि हम जांच आगे बढ़ा सकें। कृपया कभी भी UPI PIN या OTP साझा न करें।",
+    },
+    {
+      label: "MR · RRN व बँक स्टेटमेंट विनंती",
+      text: "कृपया 12 अंकी UPI RRN स्क्रीनशॉट आणि बँक मिनी-स्टेटमेंट पाठवा जेणेकरून तपासणी पुढे नेता येईल. कधीही UPI PIN किंवा OTP शेअर करू नका.",
+    },
+  ];
+
+  async function runProviderCheck() {
+    if (providerBusy) return;
+    setProviderBusy(true);
+    try {
+      const res = await api(`/api/v1/disputes/${caseId}/provider-check`);
+      setProviderCheck(res);
+    } catch (e: any) {
+      setMsg({ kind: "error", text: e.message || "Provider check unavailable." });
+    } finally {
+      setProviderBusy(false);
+    }
+  }
 
   async function generateStaffBrief() {
     if (!d || briefBusy) return;
@@ -76,9 +106,24 @@ export default function CaseView({ caseId, staff, role }: { caseId: string; staf
         {a.ai_available ? <p className="text-sm">Model prediction: <b>{pretty(a.explanation.predicted_category)}</b>{a.confidence != null && <> · confidence {(a.confidence * 100).toFixed(0)}%</>} <span className="text-slate-500 dark:text-slate-400">({a.model_version})</span>{x.matched_terms?.length > 0 && <span className="text-slate-500 dark:text-slate-400"> · key terms: {x.matched_terms.join(", ")}</span>}</p>
           : <Notice kind="warn">Automated classification was unavailable for this case. A person will review it.</Notice>}</section>}
 
-      {d.transaction && <section className="card text-sm"><h2 className="mb-2 font-medium">Transaction</h2>
+      {d.transaction && <section className="card text-sm space-y-2"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-medium">Transaction</h2>
+        <button type="button" onClick={runProviderCheck} disabled={providerBusy} className="btn-ghost !px-3 !py-1 text-xs">
+          {providerBusy ? "Checking switch…" : "🔎 Check Switch Status (SYNTHETIC)"}
+        </button></div>
         <p>{d.transaction.counterparty} · {money(d.transaction.amount)} · {fmtDate(d.transaction.occurred_at)}</p>
-        <p className="mt-1 flex flex-wrap items-center gap-2"><Badge v={d.transaction.status} /><Badge v={d.transaction.data_source} /><span className="font-mono text-xs">{d.transaction.external_ref}</span><span className="text-slate-500 dark:text-slate-400">Reversal: {pretty(d.transaction.reversal_status)}</span></p></section>}
+        <p className="mt-1 flex flex-wrap items-center gap-2"><Badge v={d.transaction.status} /><Badge v={d.transaction.data_source} /><span className="font-mono text-xs">{d.transaction.external_ref}</span><span className="text-slate-500 dark:text-slate-400">Reversal: {pretty(d.transaction.reversal_status)}</span></p>
+        {providerCheck && (
+          <div className="mt-2 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 p-3 text-xs space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-sky-900 dark:text-sky-200">
+              <span>Adapter Switch Probe: {providerCheck.verification?.npci_txn_id || providerCheck.case_id}</span>
+              <span className="font-mono text-[10px]">{providerCheck.provenance} · {providerCheck.execution_mode}</span>
+            </div>
+            <p className="text-slate-700 dark:text-slate-300">
+              Status: <b>{providerCheck.verification?.provider_status}</b> · Reversal:{" "}
+              <b>{providerCheck.reversal?.reversal_status || "UNKNOWN"}</b> ({providerCheck.reversal?.npci_reversal_ref || "N/A"}) — mock adapter only, verify with live issuing bank.
+            </p>
+          </div>
+        )}</section>}
 
       <section className="card"><h2 className="mb-2 font-medium">Your description</h2><p className="whitespace-pre-wrap text-sm">{d.description}</p></section>
 
@@ -148,6 +193,20 @@ export default function CaseView({ caseId, staff, role }: { caseId: string; staf
             </div>
           </div>
         )}
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mr-1">Quick Reply Macros:</span>
+          {TRIAGE_MACROS.map((m) => (
+            <button
+              key={m.label}
+              type="button"
+              onClick={() => setText(m.text)}
+              className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[11px] font-medium hover:border-sky-400"
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
 
         <textarea className="input h-24" aria-label="Note or message" placeholder="Note, message to customer, or decision reason" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-wrap gap-2">
