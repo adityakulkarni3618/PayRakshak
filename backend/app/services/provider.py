@@ -3,8 +3,19 @@
 Rule: 'PROVIDER_VERIFIED' is strictly reserved for a real bank/NPCI provider integration.
 Mock/sample adapters must report 'SYNTHETIC'.
 """
+import hashlib
+import hmac
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Optional
+
+
+def verify_provider_webhook_signature(raw_body: bytes, signature_header: str, secret: str) -> bool:
+    """Verify HMAC-SHA256 webhook signature before accepting any real PROVIDER_VERIFIED event."""
+    if not secret or not signature_header:
+        return False
+    expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
+    provided = signature_header.strip().removeprefix("sha256=").lower()
+    return hmac.compare_digest(expected.lower(), provided)
 
 
 class BaseProviderAdapter(ABC):
