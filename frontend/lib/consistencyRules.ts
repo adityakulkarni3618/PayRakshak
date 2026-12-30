@@ -438,5 +438,51 @@ export function runDeterministicConsistencyChecks(
     }
   }
 
+  // R017: Split-payment smurfing cluster (multiple debits to same counterparty within 30 mins totaling >= ₹5,000)
+  if (target.direction === "SENT" && Number.isFinite(targetTs)) {
+    const splitCluster = others.filter((t) => {
+      if (t.direction !== "SENT") return false;
+      if (t.counterparty.toLowerCase() !== target.counterparty.toLowerCase()) return false;
+      if (t.amount === target.amount && Math.abs(Date.parse(t.occurredAt) - targetTs) <= 10 * 60 * 1000) {
+        return false; // Already covered by R002 exact-amount 10m window
+      }
+      const ts = Date.parse(t.occurredAt);
+      return Number.isFinite(ts) && Math.abs(ts - targetTs) <= 30 * 60 * 1000;
+    });
+    const combinedAmount = target.amount + splitCluster.reduce((sum, t) => sum + t.amount, 0);
+    if (splitCluster.length >= 1 && combinedAmount >= 5000) {
+      out.push({
+        ruleId: "R017_SPLIT_PAYMENT_SMURFING",
+        severity: "MEDIUM",
+        kind: "POSSIBLE_ANOMALY",
+        explanation: `${splitCluster.length + 1} split debits to ${target.counterparty} within 30 minutes total ₹${combinedAmount.toLocaleString("en-IN")}. Multiple partial transfers can indicate threshold splitting or retry mistakes.`,
+        fields: ["amount", "counterparty", "occurred_at"],
+        sourceIds: [target.id, ...splitCluster.map((t) => t.id)],
+        nextStep: "Review all transfers in this 30-minute window as a single cluster with the user and issuing bank.",
+      });
+    }
+  }
+
+  // R018: Repeated failure / pending burst to the same handle or same day (possible PSP switch degradation)
+  if ((target.status === "FAILED" || target.status === "PENDING") && Number.isFinite(targetTs)) {
+    const targetDay = new Date(targetTs).toISOString().slice(0, 10);
+    const sameDayFails = others.filter((t) => {
+      if (t.status !== "FAILED" && t.status !== "PENDING") return false;
+      const ts = Date.parse(t.occurredAt);
+      return Number.isFinite(ts) && new Date(ts).toISOString().slice(0, 10) === targetDay;
+    });
+    if (sameDayFails.length >= 1) {
+      out.push({
+        ruleId: "R018_REPEATED_FAILURE_BURST",
+        severity: "LOW",
+        kind: "POSSIBLE_ANOMALY",
+        explanation: `${sameDayFails.length + 1} failed or pending UPI attempts detected on ${targetDay}. This may reflect temporary PSP/bank switch congestion rather than payee refusal.`,
+        fields: ["status", "occurred_at"],
+        sourceIds: [target.id, ...sameDayFails.map((t) => t.id)],
+        nextStep: "Pause repeat payment retries and verify T+1 auto-reversal entries for earlier debits before trying again.",
+      });
+    }
+  }
+
   return out;
 }

@@ -282,6 +282,39 @@ export default function RiskDashboardPreview({
         </div>
       </div>
 
+      {/* Cluster & Handle Risk Breakdown (SYNTHETIC Demo) */}
+      <div className="card-3d p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              PSP Handle &amp; Split-Debit Cluster Signals (Synthetic Demo)
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Groups synthetic alerts by sponsor handle &amp; rule cluster (`R017` split debits, `R018` switch failure bursts) — advisory only.
+            </p>
+          </div>
+          <span className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-700 font-mono text-[10px]">
+            SYNTHETIC · ADVISORY_ONLY
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          {[
+            { handle: "@ybl (Yes Bank / PhonePe)", rule: "R015 + Phishing Lure Cluster", exposed: "₹14,500", status: "Flagged" },
+            { handle: "@hdfcbank (HDFC Direct)", rule: "R001 + R017 Split/Repeat Window", exposed: "₹4,000", status: "Flagged" },
+            { handle: "@okaxis (Axis / GPay)", rule: "R018 Switch Reversal Watch", exposed: "₹5,000", status: "Under Review" },
+          ].map((c) => (
+            <div key={c.handle} className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 space-y-1">
+              <div className="font-mono font-bold text-slate-900 dark:text-white">{c.handle}</div>
+              <div className="text-slate-600 dark:text-slate-400">{c.rule}</div>
+              <div className="flex items-center justify-between pt-1">
+                <span className="font-semibold text-slate-900 dark:text-slate-100">{c.exposed}</span>
+                <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">{c.status}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Main Split View: Ledger Table + Inspector */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 card-3d overflow-hidden flex flex-col">

@@ -83,6 +83,40 @@ def run_checks(txn, owner_txns, other_dispute_count, category, claimed_amount=No
                       "The customer states they did not authorize this transaction. This is an unverified allegation, not a confirmed finding.",
                       ["status"], [txn.id], "Prioritise for human review and direct the customer to the official bank / payment-app dispute process."))
 
+    # R017: Split-payment cluster (varying amounts to same counterparty within 30 mins totaling >= 5000)
+    split_win = timedelta(minutes=30)
+    split_cluster = [
+        t for t in others
+        if t.direction == txn.direction
+        and t.counterparty == txn.counterparty
+        and t not in similar
+        and abs(_aware(t.occurred_at) - _aware(txn.occurred_at)) <= split_win
+    ]
+    if split_cluster:
+        total_cluster = float(txn.amount) + sum(float(t.amount) for t in split_cluster)
+        if total_cluster >= 5000:
+            out.append(_f(
+                "R017_SPLIT_PAYMENT_SMURFING", MED, "POSSIBLE_ANOMALY",
+                f"{len(split_cluster) + 1} split transactions to {txn.counterparty} within 30 minutes total {total_cluster:.2f}. Multiple partial transfers do not prove fraud by themselves.",
+                ["amount", "counterparty", "occurred_at"], [txn.id] + [t.id for t in split_cluster],
+                "Review all debits in the 30-minute cluster together and confirm whether they were authorized split payments.",
+            ))
+
+    # R018: Same-day repeated failure/pending burst (possible switch congestion)
+    if txn.status in ("FAILED", "PENDING"):
+        day_str = _aware(txn.occurred_at).date()
+        same_day_fails = [
+            t for t in others
+            if t.status in ("FAILED", "PENDING") and _aware(t.occurred_at).date() == day_str
+        ]
+        if same_day_fails:
+            out.append(_f(
+                "R018_REPEATED_FAILURE_BURST", LOW, "POSSIBLE_ANOMALY",
+                f"{len(same_day_fails) + 1} FAILED/PENDING UPI records occurred on {day_str.isoformat()}, which may indicate bank or PSP switch congestion.",
+                ["status", "occurred_at"], [txn.id] + [t.id for t in same_day_fails],
+                "Check all pending/failed debits from this date for T+1 auto-reversal before retrying payments.",
+            ))
+
     # Optional history-based outlier check: robust (median/MAD) and only with enough history.
     amounts = [float(t.amount) for t in others if t.direction == txn.direction]
     if len(amounts) >= 30:
