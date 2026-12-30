@@ -250,4 +250,33 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
     expect(recall.expectedResolution).toContain("ADVISORY_ONLY");
     expect(recall.problemDescription).toContain("635519204411");
   });
+
+  it("flags R017 split-payment clusters and R018 repeated switch failure bursts safely", () => {
+    const t1 = {
+      id: "S1",
+      externalRef: "635500000001",
+      occurredAt: "2026-12-20T10:00:00Z",
+      amount: 3200,
+      direction: "SENT" as const,
+      status: "FAILED" as const,
+      counterparty: "shop@okaxis",
+      reversalStatus: "NONE" as const,
+      dataSource: "USER_IMPORTED" as const,
+    };
+    const t2 = {
+      id: "S2",
+      externalRef: "635500000002",
+      occurredAt: "2026-12-20T10:15:00Z",
+      amount: 2400,
+      direction: "SENT" as const,
+      status: "PENDING" as const,
+      counterparty: "shop@okaxis",
+      reversalStatus: "UNKNOWN" as const,
+      dataSource: "USER_IMPORTED" as const,
+    };
+    const findings = runDeterministicConsistencyChecks(t1, [t1, t2]);
+    const ruleIds = findings.map((f) => f.ruleId);
+    expect(ruleIds).toContain("R017_SPLIT_PAYMENT_SMURFING");
+    expect(ruleIds).toContain("R018_REPEATED_FAILURE_BURST");
+  });
 });
