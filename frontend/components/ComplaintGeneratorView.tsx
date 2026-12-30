@@ -11,6 +11,7 @@ import { ButtonToProgress, OriginAwareMenu } from "@/components/motion/MicroInte
 import AppleOtpVerify from "@/components/AppleOtpVerify";
 import { loadSavedComplaintDraft, saveComplaintDraft } from "@/lib/localDrafts";
 import { formatProfileContextLine, UserProfileData } from "@/lib/userProfile";
+import { buildOmbudsmanPacketFiles, buildZipArchive } from "@/lib/zipExport";
 import { useLang } from "@/components/LangProvider";
 import TatTimelineCalculator from "@/components/TatTimelineCalculator";
 
@@ -99,6 +100,23 @@ export default function ComplaintGeneratorView({
     const a = document.createElement("a");
     a.href = url;
     a.download = "UPIResolve-Complaint-Draft.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadOmbudsmanZip() {
+    const files = buildOmbudsmanPacketFiles({
+      draft,
+      checked,
+      rawPrompt: quickPrompt,
+      userProfile,
+    });
+    const zipBytes = buildZipArchive(files);
+    const blob = new Blob([Uint8Array.from(zipBytes)], { type: "application/zip" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "PayRakshak-Ombudsman-Packet.zip";
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -266,6 +284,7 @@ export default function ComplaintGeneratorView({
                     { label: "Email to Bank Support", onClick: openEmailDraft },
                     { label: "Share via Mobile / WhatsApp", onClick: shareComplaint },
                     { label: "Download .txt File", onClick: downloadTxt },
+                    { label: "Download Ombudsman Packet (.zip)", onClick: downloadOmbudsmanZip },
                     { label: "Print Official PDF", onClick: printPdf },
                     { label: "2FA Verify Export (482–916)", onClick: () => setShow2fa((v) => !v) },
                   ]}
