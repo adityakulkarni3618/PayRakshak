@@ -17,6 +17,7 @@
   "ws.nav.overview": "Overview",
   "ws.nav.analyzer": "Transaction Analyzer",
   "ws.nav.generator": "Complaint Generator",
+  "ws.nav.vault": "SLA Vault & SOP",
   "ws.nav.assistant": "Resolution Assistant",
   "ws.nav.risk": "Risk Insights",
   "ws.nav.scam": "UPI Scam Shield",
@@ -33,6 +34,9 @@
   "ws.launchCopilot": "⚡ Launch AI Copilot",
   "ws.openModule": "Open Module ➔",
   "ws.footerNote": "PayRakshak · UPIResolve AI 2.0 — Decision-support & advisory recommendations only (ADVISORY_ONLY).",
+  "ws.cmdKHint": "Quick Jump (Ctrl+K)",
+  "ws.onlineReady": "Online",
+  "ws.offlineReady": "Offline Advisory Mode",
 
   "ws.card1.title": "1. AI Financial Dispute Copilot",
   "ws.card1.desc": "Describe a payment issue in plain language and get structured categorization, priority, and reasoning.",
@@ -76,6 +80,7 @@
   "copilot.humanReview": "Human Review",
   "copilot.stepsHeading": "Recommended Next Steps (NPCI / RBI Advisory)",
   "copilot.fileCase": "File Official Case",
+  "copilot.saveVault": "Track in SLA Vault",
   "copilot.openGen": "Open in Complaint Generator ➔",
 
   "analyzer.badge": "FEATURE 2 · AI TRANSACTION INTELLIGENCE",

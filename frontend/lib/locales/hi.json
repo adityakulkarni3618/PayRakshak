@@ -17,6 +17,7 @@
   "ws.nav.overview": "अवलोकन",
   "ws.nav.analyzer": "लेन-देन विश्लेषक",
   "ws.nav.generator": "शिकायत जनरेटर",
+  "ws.nav.vault": "SLA वॉल्ट व SOP",
   "ws.nav.assistant": "समाधान सहायक",
   "ws.nav.risk": "जोखिम अंतर्दृष्टि",
   "ws.nav.scam": "UPI घोटाला शील्ड",
@@ -33,6 +34,9 @@
   "ws.launchCopilot": "⚡ AI कोपायलट शुरू करें",
   "ws.openModule": "मॉड्यूल खोलें ➔",
   "ws.footerNote": "PayRakshak · UPIResolve AI 2.0 — केवल निर्णय-सहायता और सलाह के लिए (ADVISORY_ONLY)।",
+  "ws.cmdKHint": "त्वरित खोज (Ctrl+K)",
+  "ws.onlineReady": "ऑनलाइन",
+  "ws.offlineReady": "ऑफ़लाइन सलाह मोड",
 
   "ws.card1.title": "1. AI वित्तीय विवाद कोपायलट",
   "ws.card1.desc": "भुगतान समस्या को सरल भाषा में लिखें और संरचित वर्गीकरण, प्राथमिकता तथा कारण प्राप्त करें।",
@@ -76,6 +80,7 @@
   "copilot.humanReview": "मानव समीक्षा",
   "copilot.stepsHeading": "सुझाए गए अगले कदम (NPCI / RBI सलाह)",
   "copilot.fileCase": "आधिकारिक केस दर्ज करें",
+  "copilot.saveVault": "SLA वॉल्ट में ट्रैक करें",
   "copilot.openGen": "शिकायत जनरेटर में खोलें ➔",
 
   "analyzer.badge": "फ़ीचर 2 · AI लेन-देन बुद्धिमत्ता",

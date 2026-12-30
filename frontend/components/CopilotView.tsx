@@ -51,10 +51,12 @@ function priorityBadge(p: string) {
 export default function CopilotView({
   externalPrompt,
   onSendToGenerator,
+  onSaveToVault,
   onAnalysisComplete,
 }: {
   externalPrompt?: { text: string; key: number } | null;
   onSendToGenerator: (analysis: DisputeAnalysisResult, rawText: string) => void;
+  onSaveToVault?: (analysis: DisputeAnalysisResult, rawText: string) => void;
   onAnalysisComplete?: (analysis: DisputeAnalysisResult) => void;
 }) {
   const { t } = useLang();
@@ -442,6 +444,15 @@ export default function CopilotView({
                   >
                     {t("copilot.fileCase")}
                   </Link>
+                  {onSaveToVault && (
+                    <button
+                      type="button"
+                      onClick={() => onSaveToVault(result, text)}
+                      className="btn-3d-secondary text-xs flex-1 sm:flex-none"
+                    >
+                      📌 {t("copilot.saveVault")}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onSendToGenerator(result, text)}

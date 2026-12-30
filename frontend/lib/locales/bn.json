@@ -17,6 +17,7 @@
   "ws.nav.overview": "সারসংক্ষেপ",
   "ws.nav.analyzer": "লেনদেন বিশ্লেষক",
   "ws.nav.generator": "অভিযোগ জেনারেটর",
+  "ws.nav.vault": "SLA ভল্ট ও SOP",
   "ws.nav.assistant": "সমাধান সহায়ক",
   "ws.nav.risk": "ঝুঁকি বিশ্লেষণ",
   "ws.nav.scam": "UPI স্ক্যাম শিল্ড",
@@ -33,6 +34,9 @@
   "ws.launchCopilot": "⚡ AI কোপাইলট চালু করুন",
   "ws.openModule": "মডিউল খুলুন ➔",
   "ws.footerNote": "PayRakshak · UPIResolve AI 2.0 — শুধুমাত্র সিদ্ধান্ত-সহায়তা ও পরামর্শের জন্য (ADVISORY_ONLY)।",
+  "ws.cmdKHint": "দ্রুত খুঁজুন (Ctrl+K)",
+  "ws.onlineReady": "অনলাইন",
+  "ws.offlineReady": "অফলাইন পরামর্শ মোড",
 
   "ws.card1.title": "1. AI আর্থিক বিরোধ কোপাইলট",
   "ws.card1.desc": "সহজ ভাষায় পেমেন্ট সমস্যা লিখুন এবং শ্রেণিবিন্যাস, অগ্রাধিকার ও কারণ পান।",
@@ -76,6 +80,7 @@
   "copilot.humanReview": "মানব পর্যালোচনা",
   "copilot.stepsHeading": "প্রস্তাবিত পরবর্তী পদক্ষেপ (NPCI / RBI পরামর্শ)",
   "copilot.fileCase": "অফিশিয়াল কেস দায়ের করুন",
+  "copilot.saveVault": "SLA ভল্টে ট্র্যাক করুন",
   "copilot.openGen": "অভিযোগ জেনারেটরে খুলুন ➔",
 
   "analyzer.badge": "বৈশিষ্ট্য ২ · AI লেনদেন বুদ্ধিমত্তা",

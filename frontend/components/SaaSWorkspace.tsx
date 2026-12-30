@@ -12,8 +12,10 @@ import RiskDashboardPreview from "@/components/RiskDashboardPreview";
 import SecurityUiShowcase from "@/components/SecurityUiShowcase";
 import ScamShieldView from "@/components/ScamShieldView";
 import ProfileView from "@/components/ProfileView";
+import CaseTrackerVaultView from "@/components/CaseTrackerVaultView";
 import { MagneticButton, VelocityTilt } from "@/components/motion/MicroInteractions";
 import type { DisputeAnalysisResult, StructuredComplaintDraft } from "@/lib/disputeAnalyzer";
+import { sanitizeVaultCaseInput, saveLocalCase, VaultCaseCategory } from "@/lib/localCaseVault";
 import { DEFAULT_PROFILE, loadLocalProfile, UserProfileData } from "@/lib/userProfile";
 
 type SectionId =
@@ -21,6 +23,7 @@ type SectionId =
   | "overview"
   | "analyzer"
   | "generator"
+  | "sla-vault"
   | "assistant"
   | "risk"
   | "scam"
@@ -33,6 +36,7 @@ const NAV_ITEMS: { id: SectionId; labelKey: string; badge?: string; icon: string
   { id: "scam", labelKey: "ws.nav.scam", badge: "New", icon: "🚨" },
   { id: "analyzer", labelKey: "ws.nav.analyzer", icon: "🔍" },
   { id: "generator", labelKey: "ws.nav.generator", icon: "📝" },
+  { id: "sla-vault", labelKey: "ws.nav.vault", badge: "Live", icon: "⏱️" },
   { id: "assistant", labelKey: "ws.nav.assistant", icon: "💬" },
   { id: "risk", labelKey: "ws.nav.risk", icon: "🛡️" },
   { id: "security-ui", labelKey: "ws.nav.securityUi", icon: "🔐" },
@@ -51,9 +55,32 @@ export default function SaaSWorkspace() {
   const [lastAnalysis, setLastAnalysis] = useState<DisputeAnalysisResult | null>(null);
   const [healthMode, setHealthMode] = useState<string>("Checking AI…");
   const [userProfile, setUserProfile] = useState<UserProfileData>(DEFAULT_PROFILE);
+  const [isOnline, setIsOnline] = useState(true);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState("");
 
   useEffect(() => {
     setUserProfile(loadLocalProfile());
+    if (typeof navigator !== "undefined") {
+      setIsOnline(navigator.onLine);
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("/sw.js").catch(() => {});
+      }
+    }
+    const goOnline = () => setIsOnline(true);
+    const goOffline = () => setIsOnline(false);
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (e.key === "Escape") {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("keydown", onKey);
+
     fetch("/api/health")
       .then((r) => r.json())
       .then((d) => {
@@ -63,6 +90,12 @@ export default function SaaSWorkspace() {
         else setHealthMode("Deterministic Advisory");
       })
       .catch(() => setHealthMode("Deterministic Advisory"));
+
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("keydown", onKey);
+    };
   }, []);
 
   function openInCopilot(promptText: string) {
@@ -75,6 +108,41 @@ export default function SaaSWorkspace() {
   function openInGenerator(analysis: DisputeAnalysisResult, rawInput: string) {
     setSeededDraft({ draft: analysis.complaintDraft, rawInput });
     setSection("generator");
+    setMobileMenu(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openDraftInGenerator(draft: StructuredComplaintDraft, rawInput: string) {
+    setSeededDraft({ draft, rawInput });
+    setSection("generator");
+    setMobileMenu(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function handleSaveAnalysisToVault(analysis: DisputeAnalysisResult, rawInput: string) {
+    const allowedCats: VaultCaseCategory[] = [
+      "FAILED_TRANSACTION",
+      "DUPLICATE_PAYMENT",
+      "UNAUTHORIZED_TRANSACTION",
+      "REFUND_DELAY",
+      "WRONG_RECIPIENT_TRANSFER",
+    ];
+    const cat: VaultCaseCategory = allowedCats.includes(analysis.categoryCode as VaultCaseCategory)
+      ? (analysis.categoryCode as VaultCaseCategory)
+      : "FAILED_TRANSACTION";
+    const entry = sanitizeVaultCaseInput({
+      title: `${analysis.complaintCategory} (${analysis.transactionAmount})`,
+      rrn: analysis.extracted.ref || "",
+      amountInr: analysis.extracted.amount || analysis.transactionAmount,
+      bankName: userProfile.primaryBank || "Issuing Bank",
+      pspApp: userProfile.preferredPsp || "UPI App",
+      category: cat,
+      txnDate: new Date().toISOString().slice(0, 10),
+      stage: "PSP_RAISED",
+      notes: rawInput,
+    });
+    saveLocalCase(entry);
+    setSection("sla-vault");
     setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -203,6 +271,27 @@ export default function SaaSWorkspace() {
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setCmdQuery("");
+                setCmdOpen(true);
+              }}
+              className="hidden md:inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:border-sky-400"
+            >
+              🔍 {t("ws.cmdKHint")}
+            </button>
+            <span
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold border ${
+                isOnline
+                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                  : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+              }`}
+              title={isOnline ? t("ws.onlineReady") : t("ws.offlineReady")}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${isOnline ? "bg-emerald-500" : "bg-amber-500"}`} />
+              {isOnline ? t("ws.onlineReady") : t("ws.offlineReady")}
+            </span>
             <LangToggle />
             <ThemeToggle />
             <Link
@@ -327,6 +416,7 @@ export default function SaaSWorkspace() {
             <CopilotView
               externalPrompt={copilotPrompt}
               onSendToGenerator={openInGenerator}
+              onSaveToVault={handleSaveAnalysisToVault}
               onAnalysisComplete={setLastAnalysis}
             />
           )}
@@ -335,6 +425,13 @@ export default function SaaSWorkspace() {
 
           {section === "generator" && (
             <ComplaintGeneratorView seededDraft={seededDraft} userProfile={userProfile} />
+          )}
+
+          {section === "sla-vault" && (
+            <CaseTrackerVaultView
+              userProfile={userProfile}
+              onSendDraftToGenerator={openDraftInGenerator}
+            />
           )}
 
           {section === "assistant" && <ResolutionAssistantView userProfile={userProfile} />}
@@ -360,6 +457,63 @@ export default function SaaSWorkspace() {
           </div>
         </footer>
       </div>
+
+      {/* Quick Command Palette (Ctrl+K / Cmd+K) */}
+      {cmdOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 backdrop-blur-sm px-4 pt-20"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quick navigation command palette"
+          onClick={() => setCmdOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+              <span className="text-slate-400">🔍</span>
+              <input
+                autoFocus
+                value={cmdQuery}
+                onChange={(e) => setCmdQuery(e.target.value)}
+                placeholder="Jump to module (Copilot, Scam Shield, SLA Vault, Wrong VPA…)"
+                className="w-full bg-transparent text-sm text-slate-900 dark:text-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setCmdOpen(false)}
+                className="text-[11px] font-mono px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-slate-500"
+              >
+                ESC
+              </button>
+            </div>
+            <div className="max-h-72 overflow-y-auto p-2 space-y-1">
+              {NAV_ITEMS.filter((it) =>
+                t(it.labelKey).toLowerCase().includes(cmdQuery.trim().toLowerCase()) ||
+                it.id.toLowerCase().includes(cmdQuery.trim().toLowerCase())
+              ).map((it) => (
+                <button
+                  key={it.id}
+                  type="button"
+                  onClick={() => {
+                    setSection(it.id);
+                    setCmdOpen(false);
+                    setMobileMenu(false);
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm text-left text-slate-800 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span>{it.icon}</span>
+                    <span>{t(it.labelKey)}</span>
+                  </span>
+                  <span className="text-[11px] font-mono text-slate-400">{it.id}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
