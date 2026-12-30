@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ScamCheckResult } from "@/lib/scamShield";
+import { decodeUpiHandle, listKnownHandlesCount } from "@/lib/upiHandleDirectory";
 import { useLang } from "@/components/LangProvider";
 import { MagneticButton, SkeletonHandoff } from "@/components/motion/MicroInteractions";
 
@@ -34,7 +35,41 @@ export default function ScamShieldView() {
   const [input, setInput] = useState(SCAM_PRESETS[0].text);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [qrNotice, setQrNotice] = useState("");
   const [result, setResult] = useState<ScamCheckResult | null>(null);
+
+  const vpaInfo = useMemo(() => {
+    const rawTarget = result?.parsedUri?.pa || input;
+    return decodeUpiHandle(rawTarget);
+  }, [result, input]);
+
+  async function handleQrImageUpload(file: File) {
+    setError("");
+    setQrNotice("");
+    const Detector = (window as any).BarcodeDetector;
+    if (!Detector) {
+      setQrNotice(
+        "Browser QR image decoding requires Chrome/Edge/Android BarcodeDetector. Please paste the upi://pay link or VPA text directly above."
+      );
+      return;
+    }
+    try {
+      const detector = new Detector({ formats: ["qr_code"] });
+      const bmp = await createImageBitmap(file);
+      const codes = await detector.detect(bmp);
+      bmp.close?.();
+      const rawValue = codes?.[0]?.rawValue?.trim();
+      if (!rawValue) {
+        setError("No QR payload could be read from this image. Try a sharper QR crop or paste the VPA.");
+        return;
+      }
+      setQrNotice(`Decoded QR payload locally (${file.name})`);
+      setInput(rawValue);
+      await runCheck(rawValue);
+    } catch {
+      setError("Could not decode QR image locally. Paste the upi://pay text or VPA directly.");
+    }
+  }
 
   async function runCheck(textToCheck: string) {
     const clean = textToCheck.trim();
@@ -119,9 +154,24 @@ export default function ScamShieldView() {
         />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="text-xs text-slate-500 dark:text-slate-400">
-            🛡️ Golden UPI Rule: You NEVER enter your UPI PIN to receive money.
-          </span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="btn-3d-secondary !px-3 !py-1.5 text-xs cursor-pointer">
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) handleQrImageUpload(f);
+                }}
+              />
+              📷 Decode QR Image
+            </label>
+            <span className="text-xs text-slate-500 dark:text-slate-400">
+              🛡️ Golden UPI Rule: You NEVER enter your UPI PIN to receive money ({listKnownHandlesCount()}+ PSP handles mapped).
+            </span>
+          </div>
           <MagneticButton
             type="button"
             disabled={loading}
@@ -131,6 +181,12 @@ export default function ScamShieldView() {
             {loading ? t("common.loading") : t("scam.checkBtn")}
           </MagneticButton>
         </div>
+
+        {qrNotice && (
+          <div className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/30 px-4 py-2 text-xs text-sky-800 dark:text-sky-200">
+            ℹ️ {qrNotice}
+          </div>
+        )}
 
         {error && (
           <div className="rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-sm text-rose-700 dark:text-rose-300">
@@ -190,6 +246,58 @@ export default function ScamShieldView() {
                     <div className="text-slate-800 dark:text-slate-200 truncate">{result.parsedUri.tn || "—"}</div>
                   </div>
                 </div>
+              </div>
+            )}
+
+            {vpaInfo && (
+              <div className="card-3d p-5 space-y-3 border-sky-200 dark:border-sky-900/50">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="text-xs font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                    UPI VPA &amp; Sponsor Bank Handle Lookup
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                      vpaInfo.impersonationFlags.length > 0
+                        ? "bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30"
+                        : "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30"
+                    }`}
+                  >
+                    {vpaInfo.impersonationFlags.length > 0
+                      ? `${vpaInfo.impersonationFlags.length} Impersonation Clue(s)`
+                      : vpaInfo.knownHandle
+                      ? "Mapped NPCI Handle"
+                      : "Unmapped / Verify Carefully"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                    <div className="text-slate-500">Detected VPA</div>
+                    <div className="font-mono font-bold text-slate-900 dark:text-white truncate">{vpaInfo.vpa}</div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                    <div className="text-slate-500">PSP App</div>
+                    <div className="font-semibold text-slate-900 dark:text-white">{vpaInfo.pspApp}</div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                    <div className="text-slate-500">Sponsor Bank</div>
+                    <div className="font-semibold text-slate-900 dark:text-white">{vpaInfo.sponsorBank}</div>
+                  </div>
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+                    <div className="text-slate-500">Channel Type</div>
+                    <div className="font-mono text-slate-800 dark:text-slate-200">{vpaInfo.channelType}</div>
+                  </div>
+                </div>
+
+                {vpaInfo.impersonationFlags.length > 0 && (
+                  <div className="rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 px-3 py-2 text-xs text-rose-800 dark:text-rose-200">
+                    ⚠️ Handle Flags: {vpaInfo.impersonationFlags.join(" · ")}
+                  </div>
+                )}
+
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  <b>Dispute Channel Tip:</b> {vpaInfo.grievanceHint}
+                </p>
               </div>
             )}
 
