@@ -8,10 +8,11 @@ from ..config import settings
 from ..db import get_db
 from ..deps import get_current_user
 from ..enums import Role
-from ..models import Dispute, EvidenceFile, CaseComment, AuditEvent, User
+from ..models import Dispute, EvidenceFile, CaseComment, AuditEvent, Transaction, User
 from ..schemas import DisputeIn, InfoIn
 from ..services import cases
 from ..services.audit import log_event, notify
+from ..services.provider import provider_adapter
 from ..services.serializers import dispute_out
 
 router = APIRouter(prefix="/api/v1/disputes", tags=["disputes"])
@@ -133,6 +134,23 @@ def withdraw(case_id: str, user: User = Depends(get_current_user), db: Session =
     cases.transition(db, d, "WITHDRAWN", user, "Withdrawn by customer")
     db.commit()
     return dispute_out(db, d)
+
+
+@router.get("/{case_id}/provider-check")
+def check_provider_status(case_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Read-only advisory provider status check; mock adapter strictly returns SYNTHETIC provenance."""
+    d = get_case(db, user, case_id)
+    txn = db.scalar(select(Transaction).where(Transaction.id == d.transaction_id))
+    ref = (txn.external_ref if txn else None) or d.case_id
+    verification = provider_adapter.verify_transaction(ref)
+    reversal = provider_adapter.check_reversal_status(ref)
+    return {
+        "case_id": d.case_id,
+        "execution_mode": "ADVISORY_ONLY",
+        "provenance": "SYNTHETIC",
+        "verification": verification,
+        "reversal": reversal,
+    }
 
 
 # ---------------------------------------------------------------------------

@@ -219,3 +219,25 @@ def test_user_profile_and_password_change(customer):
     assert d["masked_phone"] == "+91 ••••••4321" and d["role"] == "CUSTOMER"
     assert customer.post("/api/v1/auth/change-password", json={"current_password": "wrong", "new_password": "new-valid-password-1"}).status_code == 400
     assert customer.post("/api/v1/auth/change-password", json={"current_password": PW, "new_password": "new-valid-password-1"}).status_code == 200
+
+
+def test_provider_check_rbac_and_upload_magic_bytes(customer):
+    _, items = import_txns(customer)
+    cid = file_dispute(customer, items[0]["id"], "My payment failed but money was debited from my bank.", "FAILED_TRANSACTION").json()["case_id"]
+
+    # Owner gets SYNTHETIC advisory provider check (never PROVIDER_VERIFIED from mock)
+    chk = customer.get(f"/api/v1/disputes/{cid}/provider-check")
+    assert chk.status_code == 200
+    body = chk.json()
+    assert body["execution_mode"] == "ADVISORY_ONLY"
+    assert body["provenance"] == "SYNTHETIC"
+    assert body["verification"]["provenance"] == "SYNTHETIC"
+    assert body["verification"]["verified"] is False
+
+    # Other customer cannot probe someone else's dispute
+    other = make_client("other.user@example.com", "CUSTOMER")
+    assert other.get(f"/api/v1/disputes/{cid}/provider-check").status_code == 403
+
+    # Spoofed PNG upload (executable payload with .png extension) must fail magic-byte check
+    bad = customer.post(f"/api/v1/disputes/{cid}/evidence", files={"file": ("spoofed.png", b"MZ\x90\x00not-a-png", "image/png")})
+    assert bad.status_code == 400
