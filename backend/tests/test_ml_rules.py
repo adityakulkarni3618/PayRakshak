@@ -64,3 +64,15 @@ def test_similar_window_is_not_called_duplicate_fact():
     f = run_checks(a, [a, b], 0, "DUPLICATE_PAYMENT")
     hit = [x for x in f if x["rule_id"] == "R002_SIMILAR_TXN_WINDOW"][0]
     assert hit["kind"] == "POSSIBLE_ANOMALY" and "genuine" in hit["explanation"]
+
+
+def test_split_smurfing_and_repeated_failure_burst_rules():
+    s1 = _t(id="s1", external_ref="R11", status="SUCCESS", amount=Decimal("3200"), counterparty="merchant@ybl", occurred_at=datetime(2026, 2, 1, 10, 0, tzinfo=timezone.utc))
+    s2 = _t(id="s2", external_ref="R12", status="SUCCESS", amount=Decimal("2500"), counterparty="merchant@ybl", occurred_at=datetime(2026, 2, 1, 10, 18, tzinfo=timezone.utc))
+    f_split = run_checks(s1, [s1, s2], 0, "UNAUTHORIZED_TRANSACTION")
+    assert any(x["rule_id"] == "R017_SPLIT_PAYMENT_SMURFING" for x in f_split)
+
+    f1 = _t(id="f1", external_ref="RF1", status="FAILED", occurred_at=datetime(2026, 2, 2, 11, 0, tzinfo=timezone.utc))
+    f2 = _t(id="f2", external_ref="RF2", status="PENDING", occurred_at=datetime(2026, 2, 2, 14, 0, tzinfo=timezone.utc))
+    f_burst = run_checks(f1, [f1, f2], 0, "FAILED_TRANSACTION")
+    assert any(x["rule_id"] == "R018_REPEATED_FAILURE_BURST" for x in f_burst)
