@@ -48,3 +48,22 @@ jobs:
       - name: Build Next.js app
         working-directory: ./frontend
         run: npm run build
+
+      - name: Live Full-Stack HTTP Smoke Check
+        run: |
+          cd backend
+          uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+          BACK_PID=$!
+          cd ../frontend
+          npm run start -- -p 3000 &
+          FRONT_PID=$!
+          trap "kill $BACK_PID $FRONT_PID || true" EXIT
+          for i in $(seq 1 20); do
+            if curl -sf http://127.0.0.1:8000/health && curl -sf http://127.0.0.1:3000/api/health; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8000/health | grep -q '"status":"ok"'
+          curl -sf http://127.0.0.1:3000/ | grep -q 'PayRakshak'
+          curl -sf http://127.0.0.1:3000/track | grep -q 'PayRakshak'

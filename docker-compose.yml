@@ -17,6 +17,12 @@ services:
     ports:
       - "6379:6379"
 
+  clamav:
+    image: clamav/clamav:stable
+    profiles: ["security"]
+    ports:
+      - "3310:3310"
+
   backend:
     build:
       context: ./backend
