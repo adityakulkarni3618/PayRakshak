@@ -9,6 +9,7 @@ import {
   detectRecurringAutopayPatterns,
   exportNormalizedCsv,
   parseTransactionCsv,
+  reconcileSmsWithLedger,
   runDeterministicConsistencyChecks,
   SAMPLE_INDIAN_BANK_CSV,
   SAMPLE_STATEMENT_CSV,
@@ -278,5 +279,22 @@ describe("UPIResolve AI 2.0 Dispute Copilot & Consistency Engine", () => {
     const ruleIds = findings.map((f) => f.ruleId);
     expect(ruleIds).toContain("R017_SPLIT_PAYMENT_SMURFING");
     expect(ruleIds).toContain("R018_REPEATED_FAILURE_BURST");
+  });
+
+  it("reconciles bank debit SMS alerts against statement CSV rows cleanly", () => {
+    const parsed = parseTransactionCsv(SAMPLE_STATEMENT_CSV);
+    const exact = reconcileSmsWithLedger(
+      "Rs.5000.00 debited to friend.gpay@okaxis UPI Ref RRN635492018841.",
+      parsed.items
+    );
+    expect(exact.matchKind).toBe("EXACT_RRN_MATCH");
+    expect(exact.statusConflict).toBe(true);
+    expect(exact.executionMode).toBe("ADVISORY_ONLY");
+
+    const missing = reconcileSmsWithLedger(
+      "Rs.9999.00 debited to unknown@okicici UPI Ref 999999999999.",
+      parsed.items
+    );
+    expect(missing.matchKind).toBe("MISSING_IN_LEDGER");
   });
 });

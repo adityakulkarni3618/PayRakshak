@@ -1,3 +1,5 @@
+import { parseUpiSms } from "./smsParser";
+
 export type LedgerTxn = {
   id: string;
   externalRef: string;
@@ -485,4 +487,89 @@ export function runDeterministicConsistencyChecks(
   }
 
   return out;
+}
+
+export type SmsReconcileResult = {
+  matchKind: "EXACT_RRN_MATCH" | "AMOUNT_VPA_MATCH" | "MISSING_IN_LEDGER" | "UNPARSED_SMS";
+  parsedAmount?: string;
+  parsedRef?: string;
+  parsedVpa?: string;
+  matchedTxns: LedgerTxn[];
+  statusConflict: boolean;
+  summary: string;
+  executionMode: "ADVISORY_ONLY";
+};
+
+/**
+ * 3-Way Deterministic Reconciler: compares a pasted bank SMS/WhatsApp debit alert
+ * against loaded CSV statement entries by RRN first, then amount/counterparty.
+ */
+export function reconcileSmsWithLedger(smsText: string, txns: LedgerTxn[]): SmsReconcileResult {
+  const parsed = parseUpiSms(smsText);
+  if (!parsed) {
+    return {
+      matchKind: "UNPARSED_SMS",
+      matchedTxns: [],
+      statusConflict: false,
+      summary: "Could not extract amount, VPA, or RRN from the pasted SMS alert.",
+      executionMode: "ADVISORY_ONLY",
+    };
+  }
+
+  const normRef = (parsed.ref || "").toUpperCase();
+  const amtNum = parsed.amount ? Number(parsed.amount) : NaN;
+  const normVpa = (parsed.vpa || "").toLowerCase();
+
+  if (normRef) {
+    const rrnHits = txns.filter((t) => (t.externalRef || "").toUpperCase().includes(normRef));
+    if (rrnHits.length > 0) {
+      const hasConflict =
+        rrnHits.length > 1 || rrnHits.some((t) => t.status === "FAILED" || t.status === "REVERSED");
+      return {
+        matchKind: "EXACT_RRN_MATCH",
+        parsedAmount: parsed.amount,
+        parsedRef: parsed.ref,
+        parsedVpa: parsed.vpa,
+        matchedTxns: rrnHits,
+        statusConflict: hasConflict,
+        summary:
+          rrnHits.length > 1
+            ? `Exact RRN ${parsed.ref} appears ${rrnHits.length} times in your statement — inspect for duplicate debit/entry.`
+            : rrnHits[0].status === "FAILED" || rrnHits[0].status === "REVERSED"
+            ? `SMS shows ${parsed.type || "DEBIT"} while CSV entry ${rrnHits[0].id} is marked ${rrnHits[0].status} — verify reversal posting.`
+            : `Exact RRN ${parsed.ref} matched ledger entry ${rrnHits[0].id} (₹${rrnHits[0].amount.toLocaleString("en-IN")}, ${rrnHits[0].status}).`,
+        executionMode: "ADVISORY_ONLY",
+      };
+    }
+  }
+
+  const amountHits = txns.filter((t) => {
+    if (!Number.isFinite(amtNum) || Math.abs(t.amount - amtNum) > 0.01) return false;
+    if (normVpa && !t.counterparty.toLowerCase().includes(normVpa.split("@")[0])) return false;
+    return true;
+  });
+
+  if (amountHits.length > 0) {
+    return {
+      matchKind: "AMOUNT_VPA_MATCH",
+      parsedAmount: parsed.amount,
+      parsedRef: parsed.ref,
+      parsedVpa: parsed.vpa,
+      matchedTxns: amountHits,
+      statusConflict: amountHits.length > 1 || amountHits.some((t) => t.status !== "SUCCESS"),
+      summary: `Matched ${amountHits.length} ledger row(s) by ₹${amtNum.toLocaleString("en-IN")}${parsed.vpa ? ` & ${parsed.vpa}` : ""}; confirm RRN (${parsed.ref || "missing in SMS"}) manually.`,
+      executionMode: "ADVISORY_ONLY",
+    };
+  }
+
+  return {
+    matchKind: "MISSING_IN_LEDGER",
+    parsedAmount: parsed.amount,
+    parsedRef: parsed.ref,
+    parsedVpa: parsed.vpa,
+    matchedTxns: [],
+    statusConflict: true,
+    summary: `No matching ledger entry found in loaded CSV rows for ${parsed.amount ? `₹${parsed.amount}` : "this alert"}${parsed.ref ? ` (RRN ${parsed.ref})` : ""}. Bank statement may still be pending settlement or cut-off.`,
+    executionMode: "ADVISORY_ONLY",
+  };
 }
