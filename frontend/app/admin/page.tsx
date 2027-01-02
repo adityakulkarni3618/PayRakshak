@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { api, fmtDate, pretty } from "@/lib/api";
+import { API, api, fmtDate, pretty } from "@/lib/api";
 import Shell from "@/components/Shell";
 import { Notice, Skeleton, useLoad } from "@/components/ui";
 import { useUser } from "@/lib/auth";
@@ -59,13 +59,47 @@ function Body() {
   const slaTargetHours = 48; // NPCI standard 48-hour guideline
   const isSlaCompliant = avgHours != null ? avgHours <= slaTargetHours : true;
 
+  async function downloadCsv(path: string, filename: string) {
+    try {
+      const res = await fetch(`${API}${path}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`Export failed (${res.status})`);
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setMsg(e.message || "Unable to export CSV right now.");
+    }
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white">Admin Management & Analytics</h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-          Monitor system health, dispute SLAs, and audit governance trails.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl font-bold text-slate-900 dark:text-white">Admin Management & Analytics</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Monitor system health, dispute SLAs, and audit governance trails.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => downloadCsv("/api/v1/admin/export/disputes", "payrakshak_disputes.csv")}
+            className="btn-ghost text-xs"
+          >
+            ⬇ Export Disputes CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadCsv("/api/v1/admin/export/audit-events", "payrakshak_audit_events.csv")}
+            className="btn-ghost text-xs"
+          >
+            ⬇ Export Audit CSV
+          </button>
+        </div>
       </div>
 
       {an.error && <Notice>{an.error}</Notice>}
@@ -73,7 +107,7 @@ function Body() {
       {a && (
         <>
           {/* Key KPI Stats & SLA Tracker */}
-          <div className="grid gap-4 md:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div className="card">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Cases</p>
               <p className="text-3xl font-bold text-slate-900 dark:text-white mt-1">{a.total_disputes}</p>
@@ -109,7 +143,7 @@ function Body() {
           </div>
 
           {/* Categorical Distribution Visuals */}
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <Bars title="Dispute Status Breakdown" data={a.by_status} />
             <Bars title="Dispute Category Breakdown" data={a.by_category} />
             <Bars title="Triggered Consistency Rules" data={a.findings_by_rule} />
