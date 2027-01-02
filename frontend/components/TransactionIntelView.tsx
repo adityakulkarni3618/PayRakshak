@@ -8,6 +8,7 @@ import {
   exportNormalizedCsv,
   LedgerTxn,
   parseTransactionCsv,
+  reconcileSmsWithLedger,
   runDeterministicConsistencyChecks,
   SAMPLE_INDIAN_BANK_CSV,
   SAMPLE_STATEMENT_CSV,
@@ -35,6 +36,9 @@ export default function TransactionIntelView() {
   const [manualRef, setManualRef] = useState("");
   const [manualCp, setManualCp] = useState("");
   const [manualStatus, setManualStatus] = useState<LedgerTxn["status"]>("SUCCESS");
+  const [smsAlertText, setSmsAlertText] = useState(
+    "Rs.5000.00 debited from A/c XX4821 on 20-Dec to friend.gpay@okaxis UPI Ref RRN635492018841."
+  );
 
   const parsed = useMemo(() => parseTransactionCsv(csvText), [csvText]);
   const [manualRows, setManualRows] = useState<LedgerTxn[]>([]);
@@ -42,6 +46,11 @@ export default function TransactionIntelView() {
   const allTxns = useMemo(
     () => [...manualRows, ...parsed.items],
     [manualRows, parsed.items]
+  );
+
+  const smsReconcile = useMemo(
+    () => reconcileSmsWithLedger(smsAlertText, allTxns),
+    [smsAlertText, allTxns]
   );
 
   const [selectedId, setSelectedId] = useState<string>("ROW-2");
@@ -425,6 +434,49 @@ export default function TransactionIntelView() {
           </div>
         </div>
       )}
+
+      {/* 3-Way SMS / Alert <-> Statement CSV Reconciler */}
+      <div className="card-3d p-5 space-y-3 border-sky-200 dark:border-sky-900/60">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+              3-WAY DETERMINISTIC RECONCILER · BANK SMS ↔ CSV STATEMENT
+            </div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+              Match Bank Debit SMS Against Imported Statement Entries
+            </h3>
+          </div>
+          <span
+            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
+              smsReconcile.statusConflict
+                ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+            }`}
+          >
+            {smsReconcile.matchKind.replace(/_/g, " ")}
+          </span>
+        </div>
+
+        <textarea
+          rows={2}
+          aria-label="Paste bank UPI debit SMS alert to reconcile"
+          className="input-3d text-xs font-mono"
+          value={smsAlertText}
+          onChange={(e) => setSmsAlertText(e.target.value)}
+          placeholder="Paste bank SMS (e.g. Rs.5000.00 debited to friend@okaxis UPI Ref 635492018841)"
+        />
+
+        <div className="rounded-lg bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-3 text-xs space-y-1">
+          <div className="font-semibold text-slate-900 dark:text-white">
+            {smsReconcile.summary}
+          </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">
+            Extracted from SMS: Amount {smsReconcile.parsedAmount ? `₹${smsReconcile.parsedAmount}` : "—"} · RRN{" "}
+            {smsReconcile.parsedRef || "—"} · VPA {smsReconcile.parsedVpa || "—"} · Mode:{" "}
+            <span className="font-mono">{smsReconcile.executionMode}</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

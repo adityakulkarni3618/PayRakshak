@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { DisputeAnalysisResult } from "@/lib/disputeAnalyzer";
+import { evaluateDisputeReadiness } from "@/lib/readinessScore";
 import { MagneticButton, SkeletonHandoff } from "@/components/motion/MicroInteractions";
 import VoiceComplaintInput from "@/components/VoiceComplaintInput";
 import { useLang } from "@/components/LangProvider";
@@ -68,6 +69,17 @@ export default function CopilotView({
   const [receiptInfo, setReceiptInfo] = useState("");
   const [result, setResult] = useState<DisputeAnalysisResult | null>(null);
   const [history, setHistory] = useState<SavedCopilotEntry[]>([]);
+
+  const readiness = useMemo(() => {
+    if (!result) return null;
+    return evaluateDisputeReadiness({
+      rrn: result.extracted.ref,
+      description: text,
+      counterparty: result.extracted.counterparty,
+      amount: result.extracted.amount || result.transactionAmount,
+      evidenceCount: receiptInfo ? 1 : 0,
+    });
+  }, [result, text, receiptInfo]);
 
   async function handleScreenshotUpload(file: File) {
     if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
@@ -379,6 +391,44 @@ export default function CopilotView({
                 </div>
               ))}
             </div>
+
+            {readiness && (
+              <div className="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-700 dark:text-slate-300">
+                    Bank-Readiness Filing Score
+                  </span>
+                  <span
+                    className={`font-bold ${
+                      readiness.band === "STRONG"
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : readiness.band === "MODERATE"
+                        ? "text-amber-600 dark:text-amber-400"
+                        : "text-rose-600 dark:text-rose-400"
+                    }`}
+                  >
+                    {readiness.score}% ({readiness.band})
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      readiness.band === "STRONG"
+                        ? "bg-emerald-500"
+                        : readiness.band === "MODERATE"
+                        ? "bg-amber-500"
+                        : "bg-rose-500"
+                    }`}
+                    style={{ width: `${readiness.score}%` }}
+                  />
+                </div>
+                {readiness.missingHints.length > 0 && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    To reach 100%, include: {readiness.missingHints.join(" · ")}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Reasoning + Resolution Guidance */}
