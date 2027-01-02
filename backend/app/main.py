@@ -9,7 +9,7 @@ from .ctx import request_id
 from .db import Base, engine
 from .ml.classifier import classifier
 from . import models  # noqa: F401  (register tables)
-from .routers import auth, transactions, disputes, support, admin, ai, dashboard
+from .routers import auth, transactions, disputes, support, admin, ai, dashboard, webhooks
 from .routers.disputes import _public_router as cases_public_router
 from .middleware.ratelimit import RateLimitMiddleware
 
@@ -46,7 +46,7 @@ async def correlation(request: Request, call_next):
     return resp
 
 
-for r in (auth, transactions, disputes, support, admin, ai, dashboard):
+for r in (auth, transactions, disputes, support, admin, ai, dashboard, webhooks):
     app.include_router(r.router)
 # Unauthenticated public endpoints (case tracking)
 app.include_router(cases_public_router)

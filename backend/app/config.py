@@ -26,6 +26,7 @@ class Settings:
         self.auto_create_tables = os.getenv("AUTO_CREATE_TABLES", "true").lower() == "true"
         self.cookie_secure = self.env == "production"
         self.cookie_samesite = os.getenv("COOKIE_SAMESITE", "none" if self.env == "production" else "lax").lower()
+        self.provider_webhook_secret = os.getenv("PROVIDER_WEBHOOK_SECRET", "").strip()
 
 
 settings = Settings()
