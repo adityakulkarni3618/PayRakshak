@@ -6,6 +6,7 @@ import Shell from "@/components/Shell";
 import { Badge, Notice, Skeleton, useLoad } from "@/components/ui";
 import { parseUpiSms } from "@/lib/smsParser";
 import { redactSensitiveTokens } from "@/lib/disputeAnalyzer";
+import { evaluateDisputeReadiness } from "@/lib/readinessScore";
 
 const CATS = [
   "FAILED_TRANSACTION",
@@ -46,6 +47,17 @@ function Wizard() {
 
   const txn = txns.data?.items.find((t: any) => t.id === f.txn);
   const valid = [false, !!f.txn, true, f.desc.trim().length >= 15, true, true][step];
+  const readiness = useMemo(
+    () =>
+      evaluateDisputeReadiness({
+        rrn: txn?.external_ref,
+        description: f.desc,
+        counterparty: txn?.counterparty,
+        amount: f.claimed || txn?.amount,
+        evidenceCount: files.length,
+      }),
+    [txn, f.desc, f.claimed, files.length]
+  );
 
   const handleParseSms = () => {
     const res = parseUpiSms(smsText);
@@ -320,6 +332,43 @@ function Wizard() {
               <dd className="font-semibold text-slate-900 dark:text-white mt-0.5">
                 {files.length > 0 ? `${files.length} document(s) attached` : "No attachments (optional)"}
               </dd>
+            </div>
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3.5 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  Bank-Readiness Completeness Meter ({readiness.executionMode})
+                </span>
+                <span
+                  className={`font-bold ${
+                    readiness.band === "STRONG"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : readiness.band === "MODERATE"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {readiness.score}% · {readiness.band}
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    readiness.band === "STRONG"
+                      ? "bg-emerald-500"
+                      : readiness.band === "MODERATE"
+                      ? "bg-amber-500"
+                      : "bg-rose-500"
+                  }`}
+                  style={{ width: `${readiness.score}%` }}
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] pt-1">
+                {readiness.items.map((it) => (
+                  <div key={it.id} className={it.passed ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"}>
+                    {it.passed ? "✓" : "○"} {it.label}
+                  </div>
+                ))}
+              </div>
             </div>
           </dl>
         )}
