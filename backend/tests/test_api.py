@@ -241,3 +241,15 @@ def test_provider_check_rbac_and_upload_magic_bytes(customer):
     # Spoofed PNG upload (executable payload with .png extension) must fail magic-byte check
     bad = customer.post(f"/api/v1/disputes/{cid}/evidence", files={"file": ("spoofed.png", b"MZ\x90\x00not-a-png", "image/png")})
     assert bad.status_code == 400
+
+
+def test_support_queue_oldest_sort_and_age_hours(customer, agent):
+    _, items = import_txns(customer)
+    c1 = file_dispute(customer, items[0]["id"], "First failed payment debited from bank account.", "FAILED_TRANSACTION").json()["case_id"]
+    c2 = file_dispute(customer, items[1]["id"], "Second payment pending without credit confirmation.", "PENDING_TRANSACTION").json()["case_id"]
+    q_old = agent.get("/api/v1/support/cases?sort=oldest")
+    assert q_old.status_code == 200
+    rows = q_old.json()["items"]
+    assert len(rows) == 2
+    assert rows[0]["case_id"] == c1 and rows[1]["case_id"] == c2
+    assert "age_hours" in rows[0] and rows[0]["age_hours"] >= 0

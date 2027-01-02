@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
@@ -16,6 +18,7 @@ router = APIRouter(prefix="/api/v1/support", tags=["support"])
 
 @router.get("/cases")
 def queue(status: str | None = None, category: str | None = None, q: str | None = None, mine: bool = False,
+          sort: Literal["recent", "oldest"] = "recent",
           page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
           user: User = Depends(staff_only), db: Session = Depends(get_db)):
     f = []
@@ -26,10 +29,23 @@ def queue(status: str | None = None, category: str | None = None, q: str | None 
     if category: f.append(Dispute.effective_category == category)
     if q: f.append(Dispute.case_id.ilike(f"%{q.strip()}%"))
     total = db.scalar(select(func.count()).select_from(Dispute).where(*f)) or 0
-    rows = db.scalars(select(Dispute).where(*f).order_by(Dispute.updated_at.desc()).offset((page - 1) * page_size).limit(page_size)).all()
-    return {"total": total, "page": page, "page_size": page_size,
-            "items": [{"case_id": d.case_id, "status": d.status, "category": d.effective_category, "assigned_to": d.assigned_to,
-                       "created_at": d.created_at, "updated_at": d.updated_at} for d in rows]}
+    order_col = Dispute.created_at.asc() if sort == "oldest" else Dispute.updated_at.desc()
+    rows = db.scalars(select(Dispute).where(*f).order_by(order_col).offset((page - 1) * page_size).limit(page_size)).all()
+    now = datetime.now(timezone.utc)
+    items = []
+    for d in rows:
+        created = d.created_at if d.created_at.tzinfo else d.created_at.replace(tzinfo=timezone.utc)
+        age_hours = round(max(0.0, (now - created).total_seconds() / 3600.0), 1)
+        items.append({
+            "case_id": d.case_id,
+            "status": d.status,
+            "category": d.effective_category,
+            "assigned_to": d.assigned_to,
+            "created_at": d.created_at,
+            "updated_at": d.updated_at,
+            "age_hours": age_hours,
+        })
+    return {"total": total, "page": page, "page_size": page_size, "items": items}
 
 
 @router.get("/cases/{case_id}")
